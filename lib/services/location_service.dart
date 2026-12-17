@@ -3,6 +3,14 @@ import 'package:geolocator/geolocator.dart';
 
 import '../core/utils/result.dart';
 
+/// Status kesiapan GPS dan izin lokasi saat aplikasi dibuka.
+enum LocationGateStatus {
+  ready,
+  serviceDisabled,
+  permissionDenied,
+  permissionDeniedForever,
+}
+
 /// Hasil pembacaan lokasi GPS beserta nama alamat yang mudah dibaca.
 class LokasiHasil {
   const LokasiHasil({
@@ -19,6 +27,30 @@ class LokasiHasil {
 /// Layanan GPS dan reverse geocoding untuk menandai lokasi momen kuliah.
 class LocationService {
   const LocationService();
+
+  Future<LocationGateStatus> ensureLocationReady() async {
+    final serviceEnabled = await Geolocator.isLocationServiceEnabled();
+    if (!serviceEnabled) {
+      return LocationGateStatus.serviceDisabled;
+    }
+
+    var permission = await Geolocator.checkPermission();
+    if (permission == LocationPermission.denied) {
+      permission = await Geolocator.requestPermission();
+    }
+
+    if (permission == LocationPermission.denied) {
+      return LocationGateStatus.permissionDenied;
+    }
+    if (permission == LocationPermission.deniedForever) {
+      return LocationGateStatus.permissionDeniedForever;
+    }
+    return LocationGateStatus.ready;
+  }
+
+  Future<bool> openLocationSettings() => Geolocator.openLocationSettings();
+
+  Future<bool> openAppSettings() => Geolocator.openAppSettings();
 
   Future<Result<LokasiHasil>> getCurrentLocation() async {
     try {

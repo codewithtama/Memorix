@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/theme/app_theme.dart';
+import '../../core/utils/app_snackbar.dart';
 import '../../core/utils/result.dart';
 import '../../models/kartu_model.dart';
 import '../../services/location_service.dart';
@@ -13,7 +14,7 @@ import '../../viewmodels/auth_viewmodel.dart';
 import '../../viewmodels/kartu_viewmodel.dart';
 import '../../viewmodels/timeline_viewmodel.dart';
 
-/// Menu 2: Halaman untuk membuat kartu kenangan baru atau mengubah kartu yang ada.
+/// Menu 2: Halaman untuk membuat kartu kenangan baru (multi-foto) atau mengubah kartu yang ada.
 class BuatKartuPage extends StatefulWidget {
   const BuatKartuPage({super.key, this.existingKartu, this.onSaved});
 
@@ -30,7 +31,8 @@ class _BuatKartuPageState extends State<BuatKartuPage> {
   final _catatanController = TextEditingController();
   final _picker = ImagePicker();
 
-  Uint8List? _fotoBlob;
+  final List<Uint8List> _fotoList = <Uint8List>[];
+  int _selectedPreviewIndex = 0;
   bool _fotoBerubah = false;
   late DateTime _tanggal;
   double? _latitude;
@@ -46,13 +48,35 @@ class _BuatKartuPageState extends State<BuatKartuPage> {
     if (existing != null) {
       _judulController.text = existing.judul;
       _catatanController.text = existing.catatan;
-      _fotoBlob = existing.fotoBlob;
+      _fotoList.addAll(
+        existing.fotoList.isNotEmpty
+            ? existing.fotoList
+            : <Uint8List>[existing.fotoBlob],
+      );
       _tanggal = existing.tanggal;
       _latitude = existing.latitude;
       _longitude = existing.longitude;
       _lokasiNama = existing.lokasiNama;
+
+      if (existing.fotoCount > _fotoList.length) {
+        WidgetsBinding.instance.addPostFrameCallback((_) async {
+          if (!mounted) return;
+          final loaded = await context.read<KartuViewModel>().muatFotoKartu(
+            existing,
+          );
+          if (!mounted || loaded.isEmpty) return;
+          setState(() {
+            _fotoList
+              ..clear()
+              ..addAll(loaded);
+          });
+        });
+      }
     } else {
       _tanggal = DateTime.now();
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _ambilLokasiOtomatis();
+      });
     }
   }
 
@@ -63,9 +87,9 @@ class _BuatKartuPageState extends State<BuatKartuPage> {
     super.dispose();
   }
 
-  Future<void> _ambilFoto(ImageSource source) async {
+  Future<void> _ambilFotoKamera() async {
     final picked = await _picker.pickImage(
-      source: source,
+      source: ImageSource.camera,
       maxWidth: 1280,
       maxHeight: 1280,
       imageQuality: 80,
@@ -75,30 +99,53 @@ class _BuatKartuPageState extends State<BuatKartuPage> {
     final bytes = await picked.readAsBytes();
     if (!mounted) return;
     setState(() {
-      _fotoBlob = bytes;
+      _fotoList.add(bytes);
+      _selectedPreviewIndex = _fotoList.length - 1;
       _fotoBerubah = true;
     });
   }
 
-  Future<void> _ambilLokasiGps() async {
+  Future<void> _pilihBanyakFotoGaleri() async {
+    final pickedList = await _picker.pickMultiImage(
+      maxWidth: 1280,
+      maxHeight: 1280,
+      imageQuality: 80,
+    );
+    if (pickedList.isEmpty) return;
+
+    final newBytes = <Uint8List>[];
+    for (final file in pickedList) {
+      newBytes.add(await file.readAsBytes());
+    }
+    if (!mounted) return;
+    setState(() {
+      _fotoList.addAll(newBytes);
+      _selectedPreviewIndex = _fotoList.length - 1;
+      _fotoBerubah = true;
+    });
+  }
+
+  void _hapusFotoPada(int index) {
+    setState(() {
+      _fotoList.removeAt(index);
+      if (_selectedPreviewIndex >= _fotoList.length) {
+        _selectedPreviewIndex = _fotoList.isEmpty ? 0 : _fotoList.length - 1;
+      }
+      _fotoBerubah = true;
+    });
+  }
+
+  Future<void> _ambilLokasiOtomatis() async {
     final kartuVm = context.read<KartuViewModel>();
     final result = await kartuVm.ambilLokasiSaatIni();
     if (!mounted) return;
 
-    switch (result) {
-      case Success<LokasiHasil>(:final data):
-        setState(() {
-          _latitude = data.latitude;
-          _longitude = data.longitude;
-          _lokasiNama = data.lokasiNama;
-        });
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Lokasi ditemukan: ${data.lokasiNama}')),
-        );
-      case Failure<LokasiHasil>(:final error):
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(error.message)));
+    if (result is Success<LokasiHasil>) {
+      setState(() {
+        _latitude = result.data.latitude;
+        _longitude = result.data.longitude;
+        _lokasiNama = result.data.lokasiNama;
+      });
     }
   }
 
@@ -118,11 +165,10 @@ class _BuatKartuPageState extends State<BuatKartuPage> {
 
   Future<void> _simpan() async {
     if (!(_formKey.currentState?.validate() ?? false)) return;
-    if (_fotoBlob == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Ambil foto momen terlebih dahulu menggunakan kamera.'),
-        ),
+    if (_fotoList.isEmpty) {
+      AppSnackBar.show(
+        context,
+        'Pilih minimal satu foto momen terlebih dahulu.',
       );
       return;
     }
@@ -140,7 +186,7 @@ class _BuatKartuPageState extends State<BuatKartuPage> {
         judul: _judulController.text,
         catatan: _catatanController.text,
         tanggal: _tanggal,
-        fotoBlob: _fotoBlob!,
+        fotoList: List<Uint8List>.from(_fotoList),
         fotoBerubah: _fotoBerubah,
         latitude: _latitude,
         longitude: _longitude,
@@ -152,7 +198,7 @@ class _BuatKartuPageState extends State<BuatKartuPage> {
         judul: _judulController.text,
         catatan: _catatanController.text,
         tanggal: _tanggal,
-        fotoBlob: _fotoBlob!,
+        fotoList: List<Uint8List>.from(_fotoList),
         latitude: _latitude,
         longitude: _longitude,
         lokasiNama: _lokasiNama,
@@ -165,14 +211,11 @@ class _BuatKartuPageState extends State<BuatKartuPage> {
       case Success<KartuModel>(:final data):
         await timelineVm.loadTimeline(userId);
         if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              _isEditing
-                  ? 'Kartu "${data.judul}" berhasil diperbarui.'
-                  : 'Kartu "${data.judul}" tersimpan ke SQLite.',
-            ),
-          ),
+        AppSnackBar.show(
+          context,
+          _isEditing
+              ? 'Kartu "${data.judul}" berhasil diperbarui.'
+              : 'Kartu "${data.judul}" (${data.fotoCount} foto) tersimpan ke SQLite.',
         );
         if (_isEditing) {
           Navigator.of(context).pop(data);
@@ -181,9 +224,7 @@ class _BuatKartuPageState extends State<BuatKartuPage> {
           widget.onSaved?.call();
         }
       case Failure<KartuModel>(:final error):
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(error.message)));
+        AppSnackBar.show(context, error.message);
     }
   }
 
@@ -191,13 +232,15 @@ class _BuatKartuPageState extends State<BuatKartuPage> {
     _judulController.clear();
     _catatanController.clear();
     setState(() {
-      _fotoBlob = null;
+      _fotoList.clear();
+      _selectedPreviewIndex = 0;
       _fotoBerubah = false;
       _tanggal = DateTime.now();
       _latitude = null;
       _longitude = null;
       _lokasiNama = null;
     });
+    _ambilLokasiOtomatis();
   }
 
   @override
@@ -213,9 +256,14 @@ class _BuatKartuPageState extends State<BuatKartuPage> {
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
         children: <Widget>[
           _PhotoCaptureBox(
-            fotoBlob: _fotoBlob,
-            onCameraTap: () => _ambilFoto(ImageSource.camera),
-            onGalleryTap: () => _ambilFoto(ImageSource.gallery),
+            fotoList: _fotoList,
+            selectedIndex: _selectedPreviewIndex,
+            onSelectIndex: (index) {
+              setState(() => _selectedPreviewIndex = index);
+            },
+            onRemoveIndex: _hapusFotoPada,
+            onCameraTap: _ambilFotoKamera,
+            onGalleryTap: _pilihBanyakFotoGaleri,
           ),
           const SizedBox(height: 16),
           TextFormField(
@@ -250,36 +298,15 @@ class _BuatKartuPageState extends State<BuatKartuPage> {
             },
           ),
           const SizedBox(height: 14),
-          Row(
-            children: <Widget>[
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: _pilihTanggal,
-                  icon: const Icon(Icons.calendar_today_outlined, size: 18),
-                  label: Text(tanggalText),
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: kartuVm.isFetchingLocation
-                      ? null
-                      : _ambilLokasiGps,
-                  icon: kartuVm.isFetchingLocation
-                      ? const SizedBox(
-                          width: 16,
-                          height: 16,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : const Icon(Icons.my_location_outlined, size: 18),
-                  label: Text(
-                    kartuVm.isFetchingLocation ? 'Mencari GPS...' : 'Ambil GPS',
-                  ),
-                ),
-              ),
-            ],
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton.icon(
+              onPressed: _pilihTanggal,
+              icon: const Icon(Icons.calendar_today_outlined, size: 18),
+              label: Text(tanggalText),
+            ),
           ),
-          if (_lokasiNama != null) ...<Widget>[
+          if (kartuVm.isFetchingLocation || _lokasiNama != null) ...<Widget>[
             const SizedBox(height: 10),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
@@ -290,15 +317,27 @@ class _BuatKartuPageState extends State<BuatKartuPage> {
               ),
               child: Row(
                 children: <Widget>[
-                  Icon(
-                    Icons.location_on_outlined,
-                    size: 18,
-                    color: colors.accent,
-                  ),
+                  if (kartuVm.isFetchingLocation)
+                    SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: colors.accent,
+                      ),
+                    )
+                  else
+                    Icon(
+                      Icons.location_on_outlined,
+                      size: 18,
+                      color: colors.accent,
+                    ),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      _lokasiNama!,
+                      kartuVm.isFetchingLocation
+                          ? 'Mendeteksi lokasi GPS otomatis...'
+                          : _lokasiNama!,
                       style: textTheme.labelLarge?.copyWith(
                         color: colors.accent,
                       ),
@@ -345,12 +384,18 @@ class _BuatKartuPageState extends State<BuatKartuPage> {
 
 class _PhotoCaptureBox extends StatelessWidget {
   const _PhotoCaptureBox({
-    required this.fotoBlob,
+    required this.fotoList,
+    required this.selectedIndex,
+    required this.onSelectIndex,
+    required this.onRemoveIndex,
     required this.onCameraTap,
     required this.onGalleryTap,
   });
 
-  final Uint8List? fotoBlob;
+  final List<Uint8List> fotoList;
+  final int selectedIndex;
+  final ValueChanged<int> onSelectIndex;
+  final ValueChanged<int> onRemoveIndex;
   final VoidCallback onCameraTap;
   final VoidCallback onGalleryTap;
 
@@ -358,6 +403,10 @@ class _PhotoCaptureBox extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.memorixColors;
     final textTheme = Theme.of(context).textTheme;
+    final hasPhotos = fotoList.isNotEmpty;
+    final safeIndex = hasPhotos
+        ? selectedIndex.clamp(0, fotoList.length - 1)
+        : 0;
 
     return Card(
       clipBehavior: Clip.antiAlias,
@@ -365,11 +414,37 @@ class _PhotoCaptureBox extends StatelessWidget {
         children: <Widget>[
           AspectRatio(
             aspectRatio: 16 / 10,
-            child: fotoBlob != null
-                ? Image.memory(
-                    fotoBlob!,
-                    fit: BoxFit.cover,
-                    width: double.infinity,
+            child: hasPhotos
+                ? Stack(
+                    fit: StackFit.expand,
+                    children: <Widget>[
+                      Image.memory(
+                        fotoList[safeIndex],
+                        fit: BoxFit.cover,
+                        width: double.infinity,
+                      ),
+                      if (fotoList.length > 1)
+                        Positioned(
+                          top: 10,
+                          right: 10,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 4,
+                            ),
+                            decoration: BoxDecoration(
+                              color: colors.textPrimary.withValues(alpha: 0.78),
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: Text(
+                              '${safeIndex + 1} / ${fotoList.length} foto',
+                              style: textTheme.labelMedium?.copyWith(
+                                color: Colors.white,
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
                   )
                 : Container(
                     color: colors.accentMuted,
@@ -377,7 +452,7 @@ class _PhotoCaptureBox extends StatelessWidget {
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: <Widget>[
                         Icon(
-                          Icons.camera_alt_outlined,
+                          Icons.collections_outlined,
                           size: 40,
                           color: colors.accent,
                         ),
@@ -390,13 +465,72 @@ class _PhotoCaptureBox extends StatelessWidget {
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          'Foto akan disimpan sebagai BLOB di SQLite',
+                          'Bisa pilih banyak foto sekaligus (BLOB SQLite)',
                           style: textTheme.labelMedium,
                         ),
                       ],
                     ),
                   ),
           ),
+          if (hasPhotos)
+            SizedBox(
+              height: 76,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.fromLTRB(10, 10, 10, 0),
+                itemCount: fotoList.length,
+                separatorBuilder: (_, _) => const SizedBox(width: 8),
+                itemBuilder: (context, index) {
+                  final isSelected = index == safeIndex;
+                  return Stack(
+                    children: <Widget>[
+                      InkWell(
+                        onTap: () => onSelectIndex(index),
+                        borderRadius: BorderRadius.circular(8),
+                        child: Container(
+                          width: 64,
+                          height: 64,
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(
+                              color: isSelected ? colors.accent : colors.border,
+                              width: isSelected ? 2 : 1,
+                            ),
+                          ),
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(6),
+                            child: Image.memory(
+                              fotoList[index],
+                              fit: BoxFit.cover,
+                            ),
+                          ),
+                        ),
+                      ),
+                      Positioned(
+                        top: 2,
+                        right: 2,
+                        child: InkWell(
+                          onTap: () => onRemoveIndex(index),
+                          child: Container(
+                            width: 20,
+                            height: 20,
+                            decoration: BoxDecoration(
+                              color: colors.textPrimary.withValues(alpha: 0.78),
+                              shape: BoxShape.circle,
+                            ),
+                            child: const Icon(
+                              Icons.close,
+                              size: 13,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  );
+                },
+              ),
+            ),
           Padding(
             padding: const EdgeInsets.all(10),
             child: Row(
@@ -413,7 +547,7 @@ class _PhotoCaptureBox extends StatelessWidget {
                   child: OutlinedButton.icon(
                     onPressed: onGalleryTap,
                     icon: const Icon(Icons.photo_library_outlined, size: 18),
-                    label: const Text('Galeri'),
+                    label: const Text('Pilih foto'),
                   ),
                 ),
               ],

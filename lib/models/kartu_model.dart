@@ -13,7 +13,10 @@ class KartuModel {
     this.longitude,
     this.lokasiNama,
     required this.fotoBlob,
+    this.fotoList = const <Uint8List>[],
+    this.fotoCount = 1,
     this.storagePath,
+    this.storagePaths = const <String>[],
     this.isSynced = false,
     required this.createdAt,
     required this.updatedAt,
@@ -29,7 +32,10 @@ class KartuModel {
   final double? longitude;
   final String? lokasiNama;
   final Uint8List fotoBlob;
+  final List<Uint8List> fotoList;
+  final int fotoCount;
   final String? storagePath;
+  final List<String> storagePaths;
   final bool isSynced;
   final DateTime createdAt;
   final DateTime updatedAt;
@@ -45,7 +51,10 @@ class KartuModel {
     double? longitude,
     String? lokasiNama,
     Uint8List? fotoBlob,
+    List<Uint8List>? fotoList,
+    int? fotoCount,
     String? storagePath,
+    List<String>? storagePaths,
     bool? isSynced,
     DateTime? createdAt,
     DateTime? updatedAt,
@@ -61,7 +70,10 @@ class KartuModel {
       longitude: longitude ?? this.longitude,
       lokasiNama: lokasiNama ?? this.lokasiNama,
       fotoBlob: fotoBlob ?? this.fotoBlob,
+      fotoList: fotoList ?? this.fotoList,
+      fotoCount: fotoCount ?? this.fotoCount,
       storagePath: storagePath ?? this.storagePath,
+      storagePaths: storagePaths ?? this.storagePaths,
       isSynced: isSynced ?? this.isSynced,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
@@ -92,6 +104,7 @@ class KartuModel {
     final blob = rawBlob is Uint8List
         ? rawBlob
         : Uint8List.fromList((rawBlob as List<dynamic>).cast<int>());
+    final count = (map['foto_count'] as int?) ?? 1;
 
     return KartuModel(
       id: map['id'] as int?,
@@ -104,6 +117,7 @@ class KartuModel {
       longitude: (map['longitude'] as num?)?.toDouble(),
       lokasiNama: map['lokasi_nama'] as String?,
       fotoBlob: blob,
+      fotoCount: count < 1 ? 1 : count,
       storagePath: map['storage_path'] as String?,
       isSynced: (map['is_synced'] as int? ?? 0) == 1,
       createdAt: DateTime.parse(map['created_at'] as String),

@@ -6,7 +6,7 @@ import '../services/remote_kartu_service.dart';
 import '../services/sqlite_service.dart';
 import '../services/storage_service.dart';
 
-/// Repository yang menyatukan penyimpanan lokal SQLite (BLOB) dan sinkronisasi Supabase (Postgres + Storage).
+/// Repository yang menyatukan penyimpanan lokal SQLite (BLOB multi-foto) dan sinkronisasi Supabase.
 class KartuRepository {
   KartuRepository({
     required SqliteService sqliteService,
@@ -31,6 +31,26 @@ class KartuRepository {
     }
   }
 
+  Future<Result<List<Uint8List>>> fetchDetailFotos(KartuModel kartu) async {
+    if (kartu.id == null) {
+      return Success<List<Uint8List>>(
+        kartu.fotoList.isNotEmpty
+            ? kartu.fotoList
+            : <Uint8List>[kartu.fotoBlob],
+      );
+    }
+    try {
+      final fotos = await _sqlite.getFotoListByKartuId(kartu.id!);
+      return Success<List<Uint8List>>(
+        fotos.isNotEmpty ? fotos : <Uint8List>[kartu.fotoBlob],
+      );
+    } catch (e) {
+      return Failure<List<Uint8List>>(
+        DatabaseFailure('Gagal memuat daftar foto kartu: $e'),
+      );
+    }
+  }
+
   Future<Result<List<KartuModel>>> fetchKenanganTahunLalu(
     String userId, {
     DateTime? referenceDate,
@@ -48,9 +68,18 @@ class KartuRepository {
     }
   }
 
-  Future<Result<KartuModel>> simpanKartu(KartuModel kartu) async {
+  Future<Result<KartuModel>> simpanKartu(
+    KartuModel kartu, {
+    List<Uint8List>? fotos,
+  }) async {
     try {
-      final saved = await _sqlite.insertKartu(kartu);
+      final effectiveFotos = (fotos != null && fotos.isNotEmpty)
+          ? fotos
+          : (kartu.fotoList.isNotEmpty
+                ? kartu.fotoList
+                : <Uint8List>[kartu.fotoBlob]);
+
+      final saved = await _sqlite.insertKartuWithPhotos(kartu, effectiveFotos);
       if (saved.id == null) {
         return Success<KartuModel>(saved);
       }
@@ -66,14 +95,21 @@ class KartuRepository {
 
   Future<Result<KartuModel>> ubahKartu(
     KartuModel kartu, {
+    required List<Uint8List> fotos,
     required bool fotoBerubah,
   }) async {
     try {
+      final effectiveFotos = fotos.isNotEmpty
+          ? fotos
+          : <Uint8List>[kartu.fotoBlob];
       final updated = kartu.copyWith(
+        fotoBlob: effectiveFotos.first,
+        fotoList: effectiveFotos,
+        fotoCount: effectiveFotos.length,
         updatedAt: DateTime.now(),
         isSynced: false,
       );
-      await _sqlite.updateKartu(updated);
+      await _sqlite.updateKartuWithPhotos(updated, effectiveFotos);
 
       if (updated.id != null) {
         final synced = await _pushKartuKeCloud(
@@ -101,11 +137,18 @@ class KartuRepository {
       );
     }
     try {
+      final savedPaths = await _sqlite.getStoragePathsByKartuId(id);
       await _sqlite.deleteKartu(id, kartu.userId);
-      final path = kartu.storagePath;
-      if (path != null && path.isNotEmpty) {
+
+      final allPaths = <String>{
+        ...savedPaths,
+        if (kartu.storagePath != null && kartu.storagePath!.isNotEmpty)
+          kartu.storagePath!,
+      };
+      for (final path in allPaths) {
         await _storage.deleteFoto(path);
       }
+
       final remoteId = kartu.remoteId;
       if (remoteId != null && remoteId.isNotEmpty) {
         await _remote.deleteKartu(remoteId);
@@ -124,8 +167,12 @@ class KartuRepository {
       var berhasil = 0;
 
       for (final kartu in tertunda) {
+        final fotos = await _sqlite.getFotoListByKartuId(kartu.id!);
+        final fullKartu = kartu.copyWith(
+          fotoList: fotos.isNotEmpty ? fotos : <Uint8List>[kartu.fotoBlob],
+        );
         final synced = await _pushKartuKeCloud(
-          kartu,
+          fullKartu,
           uploadFotoBaru: (kartu.storagePath ?? '').isEmpty,
         );
         if (synced != null) {
@@ -145,7 +192,7 @@ class KartuRepository {
     }
   }
 
-  /// Memulihkan kartu dari Supabase Postgres & Storage ke SQLite lokal (jika belum ada).
+  /// Memulihkan kartu beserta seluruh fotonya dari Supabase Postgres & Storage ke SQLite lokal.
   Future<Result<int>> pulihkanDariCloud(String userId) async {
     final remoteResult = await _remote.fetchAllKartu(userId);
     if (remoteResult is Failure<List<RemoteKartuRecord>>) {
@@ -169,16 +216,24 @@ class KartuRepository {
         if (existingRemoteIds.contains(record.remoteId)) {
           continue;
         }
-        final path = record.storagePath;
-        if (path == null || path.isEmpty) {
-          continue;
-        }
-        final fotoResult = await _storage.downloadFoto(path);
-        if (fotoResult is! Success<Uint8List>) {
-          continue;
-        }
 
-        await _sqlite.insertKartu(
+        final paths = record.storagePaths.isNotEmpty
+            ? record.storagePaths
+            : (record.storagePath != null && record.storagePath!.isNotEmpty
+                  ? <String>[record.storagePath!]
+                  : <String>[]);
+        if (paths.isEmpty) continue;
+
+        final downloadedFotos = <Uint8List>[];
+        for (final path in paths) {
+          final fotoResult = await _storage.downloadFoto(path);
+          if (fotoResult is Success<Uint8List>) {
+            downloadedFotos.add(fotoResult.data);
+          }
+        }
+        if (downloadedFotos.isEmpty) continue;
+
+        await _sqlite.insertKartuWithPhotos(
           KartuModel(
             remoteId: record.remoteId,
             userId: record.userId,
@@ -188,12 +243,16 @@ class KartuRepository {
             latitude: record.latitude,
             longitude: record.longitude,
             lokasiNama: record.lokasiNama,
-            fotoBlob: fotoResult.data,
-            storagePath: path,
+            fotoBlob: downloadedFotos.first,
+            fotoList: downloadedFotos,
+            fotoCount: downloadedFotos.length,
+            storagePath: paths.first,
+            storagePaths: paths,
             isSynced: true,
             createdAt: record.createdAt,
             updatedAt: record.updatedAt,
           ),
+          downloadedFotos,
         );
         dipulihkan++;
       }
@@ -212,20 +271,32 @@ class KartuRepository {
   }) async {
     if (kartu.id == null) return null;
 
-    var storagePath = kartu.storagePath;
-    if (uploadFotoBaru || storagePath == null || storagePath.isEmpty) {
-      final uploadResult = await _storage.uploadFoto(
-        userId: kartu.userId,
-        kartuId: kartu.id!,
-        bytes: kartu.fotoBlob,
-      );
-      if (uploadResult is! Success<String>) {
-        return null;
+    final fotos = kartu.fotoList.isNotEmpty
+        ? kartu.fotoList
+        : <Uint8List>[kartu.fotoBlob];
+    var storagePaths = kartu.storagePaths;
+
+    if (uploadFotoBaru || storagePaths.isEmpty) {
+      final uploaded = <String>[];
+      for (var i = 0; i < fotos.length; i++) {
+        final uploadResult = await _storage.uploadFoto(
+          userId: kartu.userId,
+          kartuId: kartu.id! * 100 + i,
+          bytes: fotos[i],
+        );
+        if (uploadResult is! Success<String>) {
+          return null;
+        }
+        uploaded.add(uploadResult.data);
       }
-      storagePath = uploadResult.data;
+      storagePaths = uploaded;
     }
 
-    final withStorage = kartu.copyWith(storagePath: storagePath);
+    final primaryPath = storagePaths.first;
+    final withStorage = kartu.copyWith(
+      storagePath: primaryPath,
+      storagePaths: storagePaths,
+    );
     final remoteResult = await _remote.upsertKartu(withStorage);
     if (remoteResult is! Success<String>) {
       return null;
@@ -235,7 +306,8 @@ class KartuRepository {
     await _sqlite.markSynced(
       id: kartu.id!,
       userId: kartu.userId,
-      storagePath: storagePath,
+      storagePath: primaryPath,
+      storagePaths: storagePaths,
       remoteId: remoteId,
     );
 

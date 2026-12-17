@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/utils/app_snackbar.dart';
 import '../../viewmodels/auth_viewmodel.dart';
 
 /// Halaman registrasi akun baru Memorix melalui Supabase Auth.
@@ -36,16 +37,13 @@ class _RegisterPageState extends State<RegisterPage> {
     );
     if (!mounted) return;
     if (ok) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Akun berhasil dibuat. Selamat datang di Memorix!'),
-        ),
+      AppSnackBar.show(
+        context,
+        'Akun berhasil dibuat. Selamat datang di Memorix!',
       );
       Navigator.of(context).pop();
     } else if (authVm.errorMessage != null) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(authVm.errorMessage!)));
+      AppSnackBar.show(context, authVm.errorMessage!);
     }
   }
 

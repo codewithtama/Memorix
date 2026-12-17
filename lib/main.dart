@@ -17,6 +17,7 @@ import 'viewmodels/kartu_viewmodel.dart';
 import 'viewmodels/pengaturan_viewmodel.dart';
 import 'viewmodels/timeline_viewmodel.dart';
 import 'views/auth/login_page.dart';
+import 'views/common/gps_gate.dart';
 import 'views/home_shell.dart';
 
 Future<void> main() async {
@@ -100,7 +101,10 @@ class MemorixApp extends StatelessWidget {
           GlobalWidgetsLocalizations.delegate,
           GlobalCupertinoLocalizations.delegate,
         ],
-        home: const _AuthGate(),
+        home: GpsGate(
+          locationService: locationService,
+          child: const _AuthGate(),
+        ),
       ),
     );
   }

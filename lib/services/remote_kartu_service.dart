@@ -16,6 +16,7 @@ class RemoteKartuRecord {
     this.longitude,
     this.lokasiNama,
     this.storagePath,
+    this.storagePaths = const <String>[],
     required this.createdAt,
     required this.updatedAt,
   });
@@ -29,6 +30,7 @@ class RemoteKartuRecord {
   final double? longitude;
   final String? lokasiNama;
   final String? storagePath;
+  final List<String> storagePaths;
   final DateTime createdAt;
   final DateTime updatedAt;
 
@@ -43,6 +45,11 @@ class RemoteKartuRecord {
       longitude: (json['longitude'] as num?)?.toDouble(),
       lokasiNama: json['lokasi_nama'] as String?,
       storagePath: json['storage_path'] as String?,
+      storagePaths:
+          (json['storage_paths'] as List<dynamic>?)
+              ?.map((e) => e.toString())
+              .toList() ??
+          const <String>[],
       createdAt: DateTime.parse(json['created_at'] as String),
       updatedAt: DateTime.parse(json['updated_at'] as String),
     );
@@ -55,7 +62,7 @@ class RemoteKartuService {
 
   static const String _table = 'kartu';
   static const String _selectColumns =
-      'id, user_id, judul, catatan, tanggal, latitude, longitude, lokasi_nama, storage_path, created_at, updated_at';
+      'id, user_id, judul, catatan, tanggal, latitude, longitude, lokasi_nama, storage_path, storage_paths, created_at, updated_at';
 
   SupabaseClient? get _client =>
       AppEnv.isSupabaseConfigured ? Supabase.instance.client : null;
@@ -78,6 +85,7 @@ class RemoteKartuService {
       'longitude': kartu.longitude,
       'lokasi_nama': kartu.lokasiNama,
       'storage_path': kartu.storagePath,
+      'storage_paths': kartu.storagePaths,
       'created_at': kartu.createdAt.toIso8601String(),
       'updated_at': kartu.updatedAt.toIso8601String(),
     };

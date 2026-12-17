@@ -130,7 +130,18 @@ class _TimelinePageState extends State<TimelinePage> {
                 itemBuilder: (context, index) {
                   final kartu = items[index];
                   final isLast = index == items.length - 1;
-                  return _TimelineCardRow(kartu: kartu, isLast: isLast);
+                  final showMonthHeader =
+                      index == 0 ||
+                      items[index - 1].tanggal.year != kartu.tanggal.year ||
+                      items[index - 1].tanggal.month != kartu.tanggal.month;
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      if (showMonthHeader)
+                        _MonthSectionHeader(date: kartu.tanggal),
+                      _TimelineCardRow(kartu: kartu, isLast: isLast),
+                    ],
+                  );
                 },
               ),
             ),
@@ -258,82 +269,190 @@ class _TimelineCardRow extends StatelessWidget {
                   );
                 },
                 borderRadius: BorderRadius.circular(14),
-                child: Card(
-                  clipBehavior: Clip.antiAlias,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: <Widget>[
-                      AspectRatio(
-                        aspectRatio: 16 / 10,
-                        child: Image.memory(
-                          kartu.fotoBlob,
-                          fit: BoxFit.cover,
-                          width: double.infinity,
-                        ),
-                      ),
-                      Padding(
-                        padding: const EdgeInsets.all(14),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: <Widget>[
-                            Row(
-                              children: <Widget>[
-                                Text(
-                                  tanggalFormatted,
-                                  style: textTheme.labelMedium?.copyWith(
-                                    color: colors.accent,
-                                    fontWeight: FontWeight.w600,
+                child: _StackedMemoryCard(
+                  hasMultiplePhotos: kartu.fotoCount > 1,
+                  child: Card(
+                    clipBehavior: Clip.antiAlias,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        AspectRatio(
+                          aspectRatio: 16 / 10,
+                          child: Stack(
+                            fit: StackFit.expand,
+                            children: <Widget>[
+                              Hero(
+                                tag:
+                                    'kartu-foto-${kartu.id ?? kartu.createdAt.millisecondsSinceEpoch}',
+                                child: Image.memory(
+                                  kartu.fotoBlob,
+                                  fit: BoxFit.cover,
+                                  width: double.infinity,
+                                ),
+                              ),
+                              Positioned(
+                                top: 10,
+                                left: 10,
+                                child: _DateOverlayPill(date: kartu.tanggal),
+                              ),
+                              if (kartu.fotoCount > 1)
+                                Positioned(
+                                  top: 10,
+                                  right: 10,
+                                  child: _PhotoCountPill(
+                                    count: kartu.fotoCount,
                                   ),
                                 ),
-                                const Spacer(),
-                                _SyncBadge(isSynced: kartu.isSynced),
-                              ],
-                            ),
-                            const SizedBox(height: 6),
-                            Text(
-                              kartu.judul,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: textTheme.titleLarge,
-                            ),
-                            if (kartu.catatan.isNotEmpty) ...<Widget>[
-                              const SizedBox(height: 4),
-                              Text(
-                                kartu.catatan,
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                style: textTheme.bodyMedium,
-                              ),
                             ],
-                            if (kartu.lokasiNama != null &&
-                                kartu.lokasiNama!.isNotEmpty) ...<Widget>[
-                              const SizedBox(height: 10),
+                          ),
+                        ),
+                        Padding(
+                          padding: const EdgeInsets.all(14),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: <Widget>[
                               Row(
                                 children: <Widget>[
-                                  Icon(
-                                    Icons.location_on_outlined,
-                                    size: 15,
-                                    color: colors.textMuted,
-                                  ),
-                                  const SizedBox(width: 4),
-                                  Expanded(
-                                    child: Text(
-                                      kartu.lokasiNama!,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: textTheme.labelMedium,
+                                  Text(
+                                    tanggalFormatted,
+                                    style: textTheme.labelMedium?.copyWith(
+                                      color: colors.accent,
+                                      fontWeight: FontWeight.w600,
                                     ),
                                   ),
+                                  const Spacer(),
+                                  _SyncBadge(isSynced: kartu.isSynced),
                                 ],
                               ),
+                              const SizedBox(height: 6),
+                              Text(
+                                kartu.judul,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: textTheme.titleLarge,
+                              ),
+                              if (kartu.catatan.isNotEmpty) ...<Widget>[
+                                const SizedBox(height: 4),
+                                Text(
+                                  kartu.catatan,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: textTheme.bodyMedium,
+                                ),
+                              ],
+                              if (kartu.lokasiNama != null &&
+                                  kartu.lokasiNama!.isNotEmpty) ...<Widget>[
+                                const SizedBox(height: 10),
+                                Row(
+                                  children: <Widget>[
+                                    Icon(
+                                      Icons.location_on_outlined,
+                                      size: 15,
+                                      color: colors.textMuted,
+                                    ),
+                                    const SizedBox(width: 4),
+                                    Expanded(
+                                      child: Text(
+                                        kartu.lokasiNama!,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: textTheme.labelMedium,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ],
                             ],
-                          ],
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
               ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _StackedMemoryCard extends StatelessWidget {
+  const _StackedMemoryCard({
+    required this.hasMultiplePhotos,
+    required this.child,
+  });
+
+  final bool hasMultiplePhotos;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!hasMultiplePhotos) return child;
+    final colors = context.memorixColors;
+
+    return Stack(
+      clipBehavior: Clip.none,
+      children: <Widget>[
+        Positioned(
+          left: 12,
+          right: 12,
+          top: -6,
+          bottom: 10,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: colors.accentMuted,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: colors.border),
+            ),
+          ),
+        ),
+        Positioned(
+          left: 6,
+          right: 6,
+          top: -3,
+          bottom: 5,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: colors.cardSurface,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: colors.border),
+            ),
+          ),
+        ),
+        child,
+      ],
+    );
+  }
+}
+
+class _PhotoCountPill extends StatelessWidget {
+  const _PhotoCountPill({required this.count});
+
+  final int count;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.memorixColors;
+    final textTheme = Theme.of(context).textTheme;
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: colors.textPrimary.withValues(alpha: 0.78),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          const Icon(Icons.collections_outlined, size: 13, color: Colors.white),
+          const SizedBox(width: 4),
+          Text(
+            '$count foto',
+            style: textTheme.labelMedium?.copyWith(
+              color: Colors.white,
+              fontSize: 11,
             ),
           ),
         ],
@@ -373,6 +492,84 @@ class _SyncBadge extends StatelessWidget {
             style: textTheme.labelMedium?.copyWith(
               fontSize: 11,
               color: isSynced ? colors.accent : colors.textMuted,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _MonthSectionHeader extends StatelessWidget {
+  const _MonthSectionHeader({required this.date});
+
+  final DateTime date;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.memorixColors;
+    final textTheme = Theme.of(context).textTheme;
+    final label = DateFormat('MMMM yyyy', 'id_ID').format(date);
+
+    return Padding(
+      padding: const EdgeInsets.only(top: 6, bottom: 10),
+      child: Row(
+        children: <Widget>[
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+            decoration: BoxDecoration(
+              color: colors.accentMuted,
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Text(
+              label,
+              style: textTheme.labelLarge?.copyWith(color: colors.accent),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(child: Divider(color: colors.border)),
+        ],
+      ),
+    );
+  }
+}
+
+class _DateOverlayPill extends StatelessWidget {
+  const _DateOverlayPill({required this.date});
+
+  final DateTime date;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.memorixColors;
+    final textTheme = Theme.of(context).textTheme;
+    final day = DateFormat('dd', 'id_ID').format(date);
+    final month = DateFormat('MMM', 'id_ID').format(date);
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+      decoration: BoxDecoration(
+        color: colors.cardSurface.withValues(alpha: 0.92),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: colors.border),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          Text(
+            day,
+            style: textTheme.titleMedium?.copyWith(
+              height: 1.0,
+              color: colors.textPrimary,
+            ),
+          ),
+          Text(
+            month,
+            style: textTheme.labelMedium?.copyWith(
+              fontSize: 10,
+              height: 1.1,
+              color: colors.accent,
+              fontWeight: FontWeight.w700,
             ),
           ),
         ],

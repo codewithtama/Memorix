@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/theme/app_theme.dart';
+import '../../core/utils/app_snackbar.dart';
 import '../../core/utils/result.dart';
 import '../../viewmodels/auth_viewmodel.dart';
 import '../../viewmodels/pengaturan_viewmodel.dart';
@@ -22,19 +23,14 @@ class PengaturanPage extends StatelessWidget {
 
     switch (result) {
       case Success<int>(:final data):
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              data > 0
-                  ? '$data foto kartu berhasil dicadangkan ke Supabase Storage.'
-                  : 'Semua kartu sudah tercukupi cadangannya.',
-            ),
-          ),
+        AppSnackBar.show(
+          context,
+          data > 0
+              ? '$data foto kartu berhasil dicadangkan ke Supabase Storage.'
+              : 'Semua kartu sudah tercukupi cadangannya.',
         );
       case Failure<int>(:final error):
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(error.message)));
+        AppSnackBar.show(context, error.message);
     }
   }
 
@@ -48,19 +44,14 @@ class PengaturanPage extends StatelessWidget {
 
     switch (result) {
       case Success<int>(:final data):
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              data > 0
-                  ? '$data kartu kenangan berhasil dipulihkan dari cloud.'
-                  : 'Tidak ada kartu baru di cloud untuk dipulihkan.',
-            ),
-          ),
+        AppSnackBar.show(
+          context,
+          data > 0
+              ? '$data kartu kenangan berhasil dipulihkan dari cloud.'
+              : 'Tidak ada kartu baru di cloud untuk dipulihkan.',
         );
       case Failure<int>(:final error):
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(error.message)));
+        AppSnackBar.show(context, error.message);
     }
   }
 
@@ -133,11 +124,7 @@ class PengaturanPage extends StatelessWidget {
                 onTap: () async {
                   await pengaturanVm.kirimUjiNotifikasi();
                   if (!context.mounted) return;
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('Notifikasi pengingat dikirim.'),
-                    ),
-                  );
+                  AppSnackBar.show(context, 'Notifikasi pengingat dikirim.');
                 },
               ),
               const Divider(height: 1),
@@ -160,10 +147,9 @@ class PengaturanPage extends StatelessWidget {
                             ClipboardData(text: pengaturanVm.fcmToken!),
                           );
                           if (!context.mounted) return;
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                              content: Text('Token FCM disalin ke clipboard.'),
-                            ),
+                          AppSnackBar.show(
+                            context,
+                            'Token FCM disalin ke clipboard.',
                           );
                         },
                       )

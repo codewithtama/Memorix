@@ -1,8 +1,11 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/theme/app_theme.dart';
+import '../../core/utils/app_snackbar.dart';
 import '../../core/utils/result.dart';
 import '../../models/kartu_model.dart';
 import '../../viewmodels/auth_viewmodel.dart';
@@ -10,7 +13,7 @@ import '../../viewmodels/kartu_viewmodel.dart';
 import '../../viewmodels/timeline_viewmodel.dart';
 import 'buat_kartu_page.dart';
 
-/// Menu 3: Halaman Detail Kartu yang menampilkan isi lengkap beserta aksi ubah dan hapus.
+/// Menu 3: Halaman Detail Kartu dengan carousel multi-foto dan aksi ubah/hapus.
 class DetailKartuPage extends StatefulWidget {
   const DetailKartuPage({super.key, required this.kartu});
 
@@ -22,23 +25,56 @@ class DetailKartuPage extends StatefulWidget {
 
 class _DetailKartuPageState extends State<DetailKartuPage> {
   late KartuModel _kartu;
+  late List<Uint8List> _fotoList;
+  final PageController _pageController = PageController();
+  int _currentPage = 0;
 
   @override
   void initState() {
     super.initState();
     _kartu = widget.kartu;
+    _fotoList = widget.kartu.fotoList.isNotEmpty
+        ? List<Uint8List>.from(widget.kartu.fotoList)
+        : <Uint8List>[widget.kartu.fotoBlob];
+
+    if (_kartu.fotoCount > _fotoList.length) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _loadAllFotos());
+    }
+  }
+
+  @override
+  void dispose() {
+    _pageController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _loadAllFotos() async {
+    if (!mounted) return;
+    final loaded = await context.read<KartuViewModel>().muatFotoKartu(_kartu);
+    if (!mounted || loaded.isEmpty) return;
+    setState(() {
+      _fotoList = loaded;
+    });
   }
 
   Future<void> _bukaEdit() async {
     final updated = await Navigator.of(context).push<KartuModel>(
       MaterialPageRoute<KartuModel>(
-        builder: (_) => BuatKartuPage(existingKartu: _kartu),
+        builder: (_) =>
+            BuatKartuPage(existingKartu: _kartu.copyWith(fotoList: _fotoList)),
       ),
     );
     if (updated != null && mounted) {
       setState(() {
         _kartu = updated;
+        _fotoList = updated.fotoList.isNotEmpty
+            ? updated.fotoList
+            : <Uint8List>[updated.fotoBlob];
+        _currentPage = 0;
       });
+      if (_pageController.hasClients) {
+        _pageController.jumpToPage(0);
+      }
     }
   }
 
@@ -83,14 +119,10 @@ class _DetailKartuPageState extends State<DetailKartuPage> {
           await timelineVm.loadTimeline(userId);
         }
         if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Kartu kenangan berhasil dihapus.')),
-        );
+        AppSnackBar.show(context, 'Kartu kenangan berhasil dihapus.');
         Navigator.of(context).pop();
       case Failure<void>(:final error):
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(error.message)));
+        AppSnackBar.show(context, error.message);
     }
   }
 
@@ -125,12 +157,100 @@ class _DetailKartuPageState extends State<DetailKartuPage> {
         children: <Widget>[
           Card(
             clipBehavior: Clip.antiAlias,
-            child: Image.memory(
-              _kartu.fotoBlob,
-              fit: BoxFit.cover,
-              width: double.infinity,
+            child: AspectRatio(
+              aspectRatio: 4 / 3,
+              child: Stack(
+                fit: StackFit.expand,
+                children: <Widget>[
+                  PageView.builder(
+                    controller: _pageController,
+                    itemCount: _fotoList.length,
+                    onPageChanged: (index) {
+                      setState(() => _currentPage = index);
+                    },
+                    itemBuilder: (context, index) {
+                      final image = Image.memory(
+                        _fotoList[index],
+                        fit: BoxFit.cover,
+                        width: double.infinity,
+                      );
+                      if (index == 0) {
+                        return Hero(
+                          tag:
+                              'kartu-foto-${_kartu.id ?? _kartu.createdAt.millisecondsSinceEpoch}',
+                          child: image,
+                        );
+                      }
+                      return image;
+                    },
+                  ),
+                  if (_fotoList.length > 1)
+                    Positioned(
+                      top: 10,
+                      right: 10,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: colors.textPrimary.withValues(alpha: 0.78),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Text(
+                          '${_currentPage + 1} / ${_fotoList.length}',
+                          style: textTheme.labelMedium?.copyWith(
+                            color: Colors.white,
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
             ),
           ),
+          if (_fotoList.length > 1) ...<Widget>[
+            const SizedBox(height: 10),
+            SizedBox(
+              height: 58,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                itemCount: _fotoList.length,
+                separatorBuilder: (_, _) => const SizedBox(width: 8),
+                itemBuilder: (context, index) {
+                  final isActive = index == _currentPage;
+                  return InkWell(
+                    onTap: () {
+                      _pageController.animateToPage(
+                        index,
+                        duration: const Duration(milliseconds: 220),
+                        curve: Curves.easeOut,
+                      );
+                    },
+                    borderRadius: BorderRadius.circular(8),
+                    child: Container(
+                      width: 58,
+                      height: 58,
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(
+                          color: isActive ? colors.accent : colors.border,
+                          width: isActive ? 2 : 1,
+                        ),
+                      ),
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(6),
+                        child: Image.memory(
+                          _fotoList[index],
+                          fit: BoxFit.cover,
+                        ),
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+          ],
           const SizedBox(height: 18),
           Text(_kartu.judul, style: textTheme.headlineSmall),
           const SizedBox(height: 8),

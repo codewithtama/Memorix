@@ -5,7 +5,7 @@ import '../models/kartu_model.dart';
 import '../repositories/kartu_repository.dart';
 import '../services/location_service.dart';
 
-/// ViewModel untuk membuat, mengubah, dan menghapus kartu kenangan kuliah.
+/// ViewModel untuk membuat, mengubah, dan menghapus kartu kenangan kuliah (multi-foto).
 class KartuViewModel extends ChangeNotifier {
   KartuViewModel({
     required KartuRepository repository,
@@ -39,12 +39,20 @@ class KartuViewModel extends ChangeNotifier {
     return result;
   }
 
+  Future<List<Uint8List>> muatFotoKartu(KartuModel kartu) async {
+    final result = await _repository.fetchDetailFotos(kartu);
+    if (result is Success<List<Uint8List>>) {
+      return result.data;
+    }
+    return <Uint8List>[kartu.fotoBlob];
+  }
+
   Future<Result<KartuModel>> simpanKartuBaru({
     required String userId,
     required String judul,
     required String catatan,
     required DateTime tanggal,
-    required Uint8List fotoBlob,
+    required List<Uint8List> fotoList,
     double? latitude,
     double? longitude,
     String? lokasiNama,
@@ -62,13 +70,15 @@ class KartuViewModel extends ChangeNotifier {
       latitude: latitude,
       longitude: longitude,
       lokasiNama: lokasiNama,
-      fotoBlob: fotoBlob,
+      fotoBlob: fotoList.first,
+      fotoList: fotoList,
+      fotoCount: fotoList.length,
       isSynced: false,
       createdAt: now,
       updatedAt: now,
     );
 
-    final result = await _repository.simpanKartu(kartu);
+    final result = await _repository.simpanKartu(kartu, fotos: fotoList);
     _isSaving = false;
 
     if (result is Failure<KartuModel>) {
@@ -83,7 +93,7 @@ class KartuViewModel extends ChangeNotifier {
     required String judul,
     required String catatan,
     required DateTime tanggal,
-    required Uint8List fotoBlob,
+    required List<Uint8List> fotoList,
     required bool fotoBerubah,
     double? latitude,
     double? longitude,
@@ -97,7 +107,9 @@ class KartuViewModel extends ChangeNotifier {
       judul: judul.trim(),
       catatan: catatan.trim(),
       tanggal: tanggal,
-      fotoBlob: fotoBlob,
+      fotoBlob: fotoList.first,
+      fotoList: fotoList,
+      fotoCount: fotoList.length,
       latitude: latitude,
       longitude: longitude,
       lokasiNama: lokasiNama,
@@ -105,6 +117,7 @@ class KartuViewModel extends ChangeNotifier {
 
     final result = await _repository.ubahKartu(
       updated,
+      fotos: fotoList,
       fotoBerubah: fotoBerubah,
     );
     _isSaving = false;

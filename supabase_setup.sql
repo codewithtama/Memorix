@@ -12,9 +12,13 @@ CREATE TABLE IF NOT EXISTS public.kartu (
   longitude DOUBLE PRECISION,
   lokasi_nama TEXT,
   storage_path TEXT,
+  storage_paths TEXT[] DEFAULT '{}',
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+ALTER TABLE public.kartu
+  ADD COLUMN IF NOT EXISTS storage_paths TEXT[] DEFAULT '{}';
 
 CREATE INDEX IF NOT EXISTS idx_kartu_user_tanggal
   ON public.kartu (user_id, tanggal DESC);

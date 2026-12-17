@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../core/config/app_env.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/utils/app_snackbar.dart';
 import '../../viewmodels/auth_viewmodel.dart';
 import 'register_page.dart';
 
@@ -36,9 +37,7 @@ class _LoginPageState extends State<LoginPage> {
     );
     if (!mounted) return;
     if (!ok && authVm.errorMessage != null) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text(authVm.errorMessage!)));
+      AppSnackBar.show(context, authVm.errorMessage!);
     }
   }
 

@@ -109,4 +109,37 @@ void main() {
       expect(throwback.first.judul, 'Momen Tahun Lalu');
     },
   );
+
+  test(
+    'insertKartuWithPhotos menyimpan banyak foto BLOB dan fotoCount',
+    () async {
+      final foto1 = Uint8List.fromList(<int>[1, 2, 3]);
+      final foto2 = Uint8List.fromList(<int>[4, 5, 6]);
+      final foto3 = Uint8List.fromList(<int>[7, 8, 9]);
+      final now = DateTime(2026, 12, 17);
+
+      final saved = await sqlite.insertKartuWithPhotos(
+        KartuModel(
+          userId: 'u1',
+          judul: 'Kegiatan Angkatan',
+          catatan: 'Banyak momen seru',
+          tanggal: now,
+          fotoBlob: foto1,
+          createdAt: now,
+          updatedAt: now,
+        ),
+        <Uint8List>[foto1, foto2, foto3],
+      );
+
+      expect(saved.fotoCount, 3);
+
+      final timeline = await sqlite.getAllKartu('u1');
+      expect(timeline.first.fotoCount, 3);
+
+      final detailFotos = await sqlite.getFotoListByKartuId(saved.id!);
+      expect(detailFotos.length, 3);
+      expect(detailFotos[1], foto2);
+      expect(detailFotos[2], foto3);
+    },
+  );
 }

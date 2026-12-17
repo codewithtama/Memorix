@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/utils/app_snackbar.dart';
 import '../../viewmodels/auth_viewmodel.dart';
 import '../../viewmodels/pengaturan_viewmodel.dart';
 import '../../viewmodels/timeline_viewmodel.dart';
@@ -60,12 +61,9 @@ class _HomeShellState extends State<HomeShell> {
       case _MenuPilihan.detailKartu:
         final terbaru = context.read<TimelineViewModel>().kartuTerbaru;
         if (terbaru == null) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text(
-                'Belum ada kartu. Buat kartu pertama Anda terlebih dahulu.',
-              ),
-            ),
+          AppSnackBar.show(
+            context,
+            'Belum ada kartu. Buat kartu pertama Anda terlebih dahulu.',
           );
           return;
         }
