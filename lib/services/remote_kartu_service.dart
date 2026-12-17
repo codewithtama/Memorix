@@ -17,6 +17,9 @@ class RemoteKartuRecord {
     this.lokasiNama,
     this.storagePath,
     this.storagePaths = const <String>[],
+    this.isFavorite = false,
+    this.kategori,
+    this.suasana,
     required this.createdAt,
     required this.updatedAt,
   });
@@ -31,6 +34,9 @@ class RemoteKartuRecord {
   final String? lokasiNama;
   final String? storagePath;
   final List<String> storagePaths;
+  final bool isFavorite;
+  final String? kategori;
+  final String? suasana;
   final DateTime createdAt;
   final DateTime updatedAt;
 
@@ -50,6 +56,9 @@ class RemoteKartuRecord {
               ?.map((e) => e.toString())
               .toList() ??
           const <String>[],
+      isFavorite: (json['is_favorite'] as bool?) ?? false,
+      kategori: json['kategori'] as String?,
+      suasana: json['suasana'] as String?,
       createdAt: DateTime.parse(json['created_at'] as String),
       updatedAt: DateTime.parse(json['updated_at'] as String),
     );
@@ -62,7 +71,7 @@ class RemoteKartuService {
 
   static const String _table = 'kartu';
   static const String _selectColumns =
-      'id, user_id, judul, catatan, tanggal, latitude, longitude, lokasi_nama, storage_path, storage_paths, created_at, updated_at';
+      'id, user_id, judul, catatan, tanggal, latitude, longitude, lokasi_nama, storage_path, storage_paths, is_favorite, kategori, suasana, created_at, updated_at';
 
   SupabaseClient? get _client =>
       AppEnv.isSupabaseConfigured ? Supabase.instance.client : null;
@@ -71,7 +80,7 @@ class RemoteKartuService {
     final client = _client;
     if (client == null) {
       return const Failure<String>(
-        StorageFailure('Supabase belum dikonfigurasi.'),
+        StorageFailure('Layanan cadangan belum siap.'),
       );
     }
 
@@ -86,6 +95,9 @@ class RemoteKartuService {
       'lokasi_nama': kartu.lokasiNama,
       'storage_path': kartu.storagePath,
       'storage_paths': kartu.storagePaths,
+      'is_favorite': kartu.isFavorite,
+      'kategori': kartu.kategori,
+      'suasana': kartu.suasana,
       'created_at': kartu.createdAt.toIso8601String(),
       'updated_at': kartu.updatedAt.toIso8601String(),
     };
@@ -99,9 +111,9 @@ class RemoteKartuService {
       return Success<String>(row['id'] as String);
     } on PostgrestException catch (e) {
       return Failure<String>(StorageFailure(e.message, e.code));
-    } catch (e) {
-      return Failure<String>(
-        StorageFailure('Gagal sinkronisasi metadata kartu: $e'),
+    } catch (_) {
+      return const Failure<String>(
+        StorageFailure('Gagal menyinkronkan kenangan.'),
       );
     }
   }
@@ -110,7 +122,7 @@ class RemoteKartuService {
     final client = _client;
     if (client == null) {
       return const Failure<List<RemoteKartuRecord>>(
-        StorageFailure('Supabase belum dikonfigurasi.'),
+        StorageFailure('Layanan cadangan belum siap.'),
       );
     }
 
@@ -130,9 +142,11 @@ class RemoteKartuService {
       return Failure<List<RemoteKartuRecord>>(
         StorageFailure(e.message, e.code),
       );
-    } catch (e) {
-      return Failure<List<RemoteKartuRecord>>(
-        StorageFailure('Gagal mengambil data kartu dari cloud: $e'),
+    } catch (_) {
+      return const Failure<List<RemoteKartuRecord>>(
+        StorageFailure(
+          'Gagal memuat ulang kenangan. Periksa koneksi internetmu.',
+        ),
       );
     }
   }
@@ -148,9 +162,9 @@ class RemoteKartuService {
       return const Success<void>(null);
     } on PostgrestException catch (e) {
       return Failure<void>(StorageFailure(e.message, e.code));
-    } catch (e) {
-      return Failure<void>(
-        StorageFailure('Gagal menghapus metadata kartu di cloud: $e'),
+    } catch (_) {
+      return const Failure<void>(
+        StorageFailure('Gagal menghapus cadangan kenangan.'),
       );
     }
   }

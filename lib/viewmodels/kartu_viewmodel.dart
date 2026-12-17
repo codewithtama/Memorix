@@ -56,6 +56,8 @@ class KartuViewModel extends ChangeNotifier {
     double? latitude,
     double? longitude,
     String? lokasiNama,
+    String? kategori,
+    String? suasana,
   }) async {
     _isSaving = true;
     _errorMessage = null;
@@ -70,6 +72,8 @@ class KartuViewModel extends ChangeNotifier {
       latitude: latitude,
       longitude: longitude,
       lokasiNama: lokasiNama,
+      kategori: kategori,
+      suasana: suasana,
       fotoBlob: fotoList.first,
       fotoList: fotoList,
       fotoCount: fotoList.length,
@@ -98,6 +102,8 @@ class KartuViewModel extends ChangeNotifier {
     double? latitude,
     double? longitude,
     String? lokasiNama,
+    String? kategori,
+    String? suasana,
   }) async {
     _isSaving = true;
     _errorMessage = null;
@@ -113,6 +119,8 @@ class KartuViewModel extends ChangeNotifier {
       latitude: latitude,
       longitude: longitude,
       lokasiNama: lokasiNama,
+      kategori: kategori,
+      suasana: suasana,
     );
 
     final result = await _repository.ubahKartu(

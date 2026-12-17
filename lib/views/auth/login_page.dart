@@ -212,7 +212,7 @@ class _ConfigWarningBanner extends StatelessWidget {
           const SizedBox(width: 10),
           Expanded(
             child: Text(
-              'Kredensial Supabase belum disuntikkan. Jalankan dengan --dart-define=SUPABASE_URL=... dan --dart-define=SUPABASE_ANON_KEY=...',
+              'Layanan akun sedang tidak tersedia saat ini.',
               style: textTheme.labelMedium?.copyWith(color: colors.textPrimary),
             ),
           ),

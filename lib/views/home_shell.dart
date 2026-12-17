@@ -21,11 +21,11 @@ class HomeShell extends StatefulWidget {
   State<HomeShell> createState() => _HomeShellState();
 }
 
-class _HomeShellState extends State<HomeShell> {
+class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   int _selectedIndex = 0;
 
   static const List<String> _titles = <String>[
-    'Timeline',
+    'Memorix',
     'Buat Kartu',
     'Profil',
     'Pengaturan',
@@ -34,6 +34,7 @@ class _HomeShellState extends State<HomeShell> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (!mounted) return;
       final pengaturanVm = context.read<PengaturanViewModel>();
@@ -48,8 +49,26 @@ class _HomeShellState extends State<HomeShell> {
         await pengaturanVm.checkAndTriggerThrowbackReminder(
           timelineVm.kenanganTahunLalu,
         );
+        if (!mounted) return;
+        await timelineVm.sinkronisasiOtomatis(userId);
       }
     });
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      final userId = context.read<AuthViewModel>().currentUser?.id;
+      if (userId != null) {
+        context.read<TimelineViewModel>().sinkronisasiOtomatis(userId);
+      }
+    }
   }
 
   void _handleOptionMenu(_MenuPilihan pilihan) {

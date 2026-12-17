@@ -140,6 +140,10 @@ void main() {
       expect(detailFotos.length, 3);
       expect(detailFotos[1], foto2);
       expect(detailFotos[2], foto3);
+
+      await sqlite.setFavorite(id: saved.id!, userId: 'u1', isFavorite: true);
+      final favKartu = await sqlite.getKartuById(saved.id!, 'u1');
+      expect(favKartu?.isFavorite, isTrue);
     },
   );
 }

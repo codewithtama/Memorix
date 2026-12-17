@@ -38,6 +38,25 @@ class _BuatKartuPageState extends State<BuatKartuPage> {
   double? _latitude;
   double? _longitude;
   String? _lokasiNama;
+  String? _kategori;
+  String? _suasana;
+
+  static const List<String> _daftarKategori = <String>[
+    'Kuliah',
+    'Kelompok',
+    'Organisasi',
+    'Nongkrong',
+    'Acara Kampus',
+    'Pencapaian',
+  ];
+
+  static const List<String> _daftarSuasana = <String>[
+    'Senang',
+    'Bangga',
+    'Seru',
+    'Lelah tapi puas',
+    'Haru',
+  ];
 
   bool get _isEditing => widget.existingKartu != null;
 
@@ -57,6 +76,8 @@ class _BuatKartuPageState extends State<BuatKartuPage> {
       _latitude = existing.latitude;
       _longitude = existing.longitude;
       _lokasiNama = existing.lokasiNama;
+      _kategori = existing.kategori;
+      _suasana = existing.suasana;
 
       if (existing.fotoCount > _fotoList.length) {
         WidgetsBinding.instance.addPostFrameCallback((_) async {
@@ -191,6 +212,8 @@ class _BuatKartuPageState extends State<BuatKartuPage> {
         latitude: _latitude,
         longitude: _longitude,
         lokasiNama: _lokasiNama,
+        kategori: _kategori,
+        suasana: _suasana,
       );
     } else {
       result = await kartuVm.simpanKartuBaru(
@@ -202,6 +225,8 @@ class _BuatKartuPageState extends State<BuatKartuPage> {
         latitude: _latitude,
         longitude: _longitude,
         lokasiNama: _lokasiNama,
+        kategori: _kategori,
+        suasana: _suasana,
       );
     }
 
@@ -214,8 +239,8 @@ class _BuatKartuPageState extends State<BuatKartuPage> {
         AppSnackBar.show(
           context,
           _isEditing
-              ? 'Kartu "${data.judul}" berhasil diperbarui.'
-              : 'Kartu "${data.judul}" (${data.fotoCount} foto) tersimpan ke SQLite.',
+              ? 'Kenangan "${data.judul}" berhasil diperbarui.'
+              : 'Kenangan "${data.judul}" berhasil disimpan.',
         );
         if (_isEditing) {
           Navigator.of(context).pop(data);
@@ -239,6 +264,8 @@ class _BuatKartuPageState extends State<BuatKartuPage> {
       _latitude = null;
       _longitude = null;
       _lokasiNama = null;
+      _kategori = null;
+      _suasana = null;
     });
     _ambilLokasiOtomatis();
   }
@@ -298,6 +325,40 @@ class _BuatKartuPageState extends State<BuatKartuPage> {
             },
           ),
           const SizedBox(height: 14),
+          Text('Kategori momen', style: textTheme.labelLarge),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            children: _daftarKategori.map((item) {
+              final selected = _kategori == item;
+              return ChoiceChip(
+                label: Text(item),
+                selected: selected,
+                onSelected: (value) {
+                  setState(() => _kategori = value ? item : null);
+                },
+              );
+            }).toList(),
+          ),
+          const SizedBox(height: 14),
+          Text('Suasana hati', style: textTheme.labelLarge),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            children: _daftarSuasana.map((item) {
+              final selected = _suasana == item;
+              return ChoiceChip(
+                label: Text(item),
+                selected: selected,
+                onSelected: (value) {
+                  setState(() => _suasana = value ? item : null);
+                },
+              );
+            }).toList(),
+          ),
+          const SizedBox(height: 16),
           SizedBox(
             width: double.infinity,
             child: OutlinedButton.icon(
@@ -336,7 +397,7 @@ class _BuatKartuPageState extends State<BuatKartuPage> {
                   Expanded(
                     child: Text(
                       kartuVm.isFetchingLocation
-                          ? 'Mendeteksi lokasi GPS otomatis...'
+                          ? 'Mencari lokasimu...'
                           : _lokasiNama!,
                       style: textTheme.labelLarge?.copyWith(
                         color: colors.accent,
@@ -412,15 +473,17 @@ class _PhotoCaptureBox extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       child: Column(
         children: <Widget>[
-          AspectRatio(
-            aspectRatio: 16 / 10,
+          Container(
+            color: colors.surface,
+            height: 260,
+            width: double.infinity,
             child: hasPhotos
                 ? Stack(
                     fit: StackFit.expand,
                     children: <Widget>[
                       Image.memory(
                         fotoList[safeIndex],
-                        fit: BoxFit.cover,
+                        fit: BoxFit.contain,
                         width: double.infinity,
                       ),
                       if (fotoList.length > 1)
@@ -465,7 +528,7 @@ class _PhotoCaptureBox extends StatelessWidget {
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          'Bisa pilih banyak foto sekaligus (BLOB SQLite)',
+                          'Pilih satu atau beberapa foto momen kuliahmu',
                           style: textTheme.labelMedium,
                         ),
                       ],

@@ -8,10 +8,12 @@ import '../../core/theme/app_theme.dart';
 import '../../core/utils/app_snackbar.dart';
 import '../../core/utils/result.dart';
 import '../../models/kartu_model.dart';
+import '../../services/share_service.dart';
 import '../../viewmodels/auth_viewmodel.dart';
 import '../../viewmodels/kartu_viewmodel.dart';
 import '../../viewmodels/timeline_viewmodel.dart';
 import 'buat_kartu_page.dart';
+import 'foto_fullscreen_page.dart';
 
 /// Menu 3: Halaman Detail Kartu dengan carousel multi-foto dan aksi ubah/hapus.
 class DetailKartuPage extends StatefulWidget {
@@ -57,6 +59,27 @@ class _DetailKartuPageState extends State<DetailKartuPage> {
     });
   }
 
+  Future<void> _toggleFavorite() async {
+    final updated = await context.read<TimelineViewModel>().toggleFavorite(
+      _kartu,
+    );
+    if (!mounted || updated == null) return;
+    setState(() {
+      _kartu = updated;
+    });
+  }
+
+  Future<void> _bagikanKartu() async {
+    final result = await const ShareService().bagikanKartu(
+      kartu: _kartu,
+      fotos: _fotoList,
+    );
+    if (!mounted) return;
+    if (result is Failure<void>) {
+      AppSnackBar.show(context, result.error.message);
+    }
+  }
+
   Future<void> _bukaEdit() async {
     final updated = await Navigator.of(context).push<KartuModel>(
       MaterialPageRoute<KartuModel>(
@@ -83,10 +106,8 @@ class _DetailKartuPageState extends State<DetailKartuPage> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Hapus kartu kenangan?'),
-        content: Text(
-          'Kartu "${_kartu.judul}" akan dihapus permanen dari penyimpanan lokal dan cadangan cloud.',
-        ),
+        title: const Text('Hapus kenangan?'),
+        content: Text('Kenangan "${_kartu.judul}" akan dihapus permanen.'),
         actions: <Widget>[
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(false),
@@ -141,6 +162,29 @@ class _DetailKartuPageState extends State<DetailKartuPage> {
         title: const Text('Detail kartu'),
         actions: <Widget>[
           IconButton(
+            onPressed: kartuVm.isSaving ? null : _toggleFavorite,
+            tooltip: _kartu.isFavorite
+                ? 'Hapus dari favorit'
+                : 'Tandai favorit',
+            icon: Icon(
+              _kartu.isFavorite ? Icons.favorite : Icons.favorite_border,
+              color: _kartu.isFavorite ? colors.danger : null,
+            ),
+          ),
+          IconButton(
+            onPressed: kartuVm.isSaving ? null : _toggleFavorite,
+            tooltip: _kartu.isFavorite ? 'Hapus dari favorit' : 'Tandai favorit',
+            icon: Icon(
+              _kartu.isFavorite ? Icons.favorite : Icons.favorite_border,
+              color: _kartu.isFavorite ? colors.danger : null,
+            ),
+          ),
+          IconButton(
+            onPressed: kartuVm.isSaving ? null : _bagikanKartu,
+            tooltip: 'Bagikan kenangan',
+            icon: const Icon(Icons.share_outlined),
+          ),
+          IconButton(
             onPressed: kartuVm.isSaving ? null : _bukaEdit,
             tooltip: 'Ubah kartu',
             icon: const Icon(Icons.edit_outlined),
@@ -157,8 +201,9 @@ class _DetailKartuPageState extends State<DetailKartuPage> {
         children: <Widget>[
           Card(
             clipBehavior: Clip.antiAlias,
-            child: AspectRatio(
-              aspectRatio: 4 / 3,
+            child: Container(
+              color: colors.surface,
+              height: 340,
               child: Stack(
                 fit: StackFit.expand,
                 children: <Widget>[
@@ -171,18 +216,65 @@ class _DetailKartuPageState extends State<DetailKartuPage> {
                     itemBuilder: (context, index) {
                       final image = Image.memory(
                         _fotoList[index],
-                        fit: BoxFit.cover,
+                        fit: BoxFit.contain,
                         width: double.infinity,
+                      );
+                      final wrapped = GestureDetector(
+                        onTap: () {
+                          Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) => FotoFullscreenPage(
+                                fotos: _fotoList,
+                                initialIndex: index,
+                              ),
+                            ),
+                          );
+                        },
+                        child: image,
                       );
                       if (index == 0) {
                         return Hero(
                           tag:
                               'kartu-foto-${_kartu.id ?? _kartu.createdAt.millisecondsSinceEpoch}',
-                          child: image,
+                          child: wrapped,
                         );
                       }
-                      return image;
+                      return wrapped;
                     },
+                  ),
+                  Positioned(
+                    bottom: 10,
+                    left: 10,
+                    child: IgnorePointer(
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 9,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: colors.textPrimary.withValues(alpha: 0.72),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: <Widget>[
+                            const Icon(
+                              Icons.fullscreen,
+                              size: 14,
+                              color: Colors.white,
+                            ),
+                            const SizedBox(width: 4),
+                            Text(
+                              'Layar penuh',
+                              style: textTheme.labelMedium?.copyWith(
+                                color: Colors.white,
+                                fontSize: 11,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
                   ),
                   if (_fotoList.length > 1)
                     Positioned(
@@ -267,13 +359,22 @@ class _DetailKartuPageState extends State<DetailKartuPage> {
                   icon: Icons.location_on_outlined,
                   label: _kartu.lokasiNama!,
                 ),
+              if (_kartu.kategori != null && _kartu.kategori!.isNotEmpty)
+                _InfoChip(icon: Icons.label_outline, label: _kartu.kategori!),
+              if (_kartu.suasana != null && _kartu.suasana!.isNotEmpty)
+                _InfoChip(icon: Icons.mood_outlined, label: _kartu.suasana!),
+              if (_kartu.kategori != null && _kartu.kategori!.isNotEmpty)
+                _InfoChip(
+                  icon: Icons.label_outline,
+                  label: _kartu.kategori!,
+                ),
+              if (_kartu.suasana != null && _kartu.suasana!.isNotEmpty)
+                _InfoChip(icon: Icons.mood_outlined, label: _kartu.suasana!),
               _InfoChip(
                 icon: _kartu.isSynced
                     ? Icons.cloud_done_outlined
-                    : Icons.sd_storage_outlined,
-                label: _kartu.isSynced
-                    ? 'Tercadangkan di cloud'
-                    : 'Tersimpan lokal (SQLite)',
+                    : Icons.schedule_outlined,
+                label: _kartu.isSynced ? 'Tersimpan aman' : 'Menunggu cadangan',
               ),
             ],
           ),

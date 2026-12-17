@@ -86,9 +86,9 @@ class KartuRepository {
 
       final synced = await _pushKartuKeCloud(saved);
       return Success<KartuModel>(synced ?? saved);
-    } catch (e) {
-      return Failure<KartuModel>(
-        DatabaseFailure('Gagal menyimpan kartu ke SQLite: $e'),
+    } catch (_) {
+      return const Failure<KartuModel>(
+        DatabaseFailure('Gagal menyimpan kenangan. Coba lagi.'),
       );
     }
   }
@@ -125,6 +125,41 @@ class KartuRepository {
     } catch (e) {
       return Failure<KartuModel>(
         DatabaseFailure('Gagal memperbarui kartu: $e'),
+      );
+    }
+  }
+
+  Future<Result<KartuModel>> toggleFavorite(KartuModel kartu) async {
+    final id = kartu.id;
+    if (id == null) {
+      return const Failure<KartuModel>(
+        ValidationFailure('Kenangan belum tersimpan.'),
+      );
+    }
+    final nextFav = !kartu.isFavorite;
+    try {
+      await _sqlite.setFavorite(
+        id: id,
+        userId: kartu.userId,
+        isFavorite: nextFav,
+      );
+      final updated = kartu.copyWith(isFavorite: nextFav, isSynced: false);
+      if (updated.remoteId != null) {
+        final res = await _remote.upsertKartu(updated);
+        if (res is Success<String> && updated.storagePath != null) {
+          await _sqlite.markSynced(
+            id: id,
+            userId: updated.userId,
+            storagePath: updated.storagePath!,
+            remoteId: res.data,
+          );
+          return Success<KartuModel>(updated.copyWith(isSynced: true));
+        }
+      }
+      return Success<KartuModel>(updated);
+    } catch (_) {
+      return const Failure<KartuModel>(
+        DatabaseFailure('Gagal mengubah status favorit.'),
       );
     }
   }
@@ -180,7 +215,7 @@ class KartuRepository {
         } else if (berhasil == 0) {
           return const Failure<int>(
             StorageFailure(
-              'Gagal menyinkronkan ke cloud. Pastikan koneksi internet & tabel Supabase siap.',
+              'Gagal menyinkronkan kenangan. Periksa koneksi internetmu.',
             ),
           );
         }
@@ -248,6 +283,9 @@ class KartuRepository {
             fotoCount: downloadedFotos.length,
             storagePath: paths.first,
             storagePaths: paths,
+            isFavorite: record.isFavorite,
+            kategori: record.kategori,
+            suasana: record.suasana,
             isSynced: true,
             createdAt: record.createdAt,
             updatedAt: record.updatedAt,
@@ -258,9 +296,9 @@ class KartuRepository {
       }
 
       return Success<int>(dipulihkan);
-    } catch (e) {
-      return Failure<int>(
-        DatabaseFailure('Gagal memulihkan kartu ke SQLite: $e'),
+    } catch (_) {
+      return const Failure<int>(
+        DatabaseFailure('Gagal memuat ulang kenangan. Coba lagi.'),
       );
     }
   }

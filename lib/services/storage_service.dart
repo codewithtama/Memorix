@@ -20,9 +20,7 @@ class StorageService {
     final client = _client;
     if (client == null) {
       return const Failure<String>(
-        StorageFailure(
-          'Supabase belum dikonfigurasi untuk sinkronisasi cloud.',
-        ),
+        StorageFailure('Layanan cadangan belum siap.'),
       );
     }
 
@@ -43,9 +41,9 @@ class StorageService {
       return Success<String>(filePath);
     } on StorageException catch (e) {
       return Failure<String>(StorageFailure(e.message, e.statusCode));
-    } catch (e) {
-      return Failure<String>(
-        StorageFailure('Gagal mengunggah foto ke Supabase Storage: $e'),
+    } catch (_) {
+      return const Failure<String>(
+        StorageFailure('Gagal mencadangkan foto. Periksa koneksi internetmu.'),
       );
     }
   }
@@ -64,9 +62,9 @@ class StorageService {
       return Success<Uint8List>(bytes);
     } on StorageException catch (e) {
       return Failure<Uint8List>(StorageFailure(e.message, e.statusCode));
-    } catch (e) {
-      return Failure<Uint8List>(
-        StorageFailure('Gagal mengunduh foto dari cloud: $e'),
+    } catch (_) {
+      return const Failure<Uint8List>(
+        StorageFailure('Gagal mengunduh foto kenangan.'),
       );
     }
   }
@@ -83,8 +81,10 @@ class StorageService {
       return const Success<void>(null);
     } on StorageException catch (e) {
       return Failure<void>(StorageFailure(e.message, e.statusCode));
-    } catch (e) {
-      return Failure<void>(StorageFailure('Gagal menghapus foto di cloud: $e'));
+    } catch (_) {
+      return const Failure<void>(
+        StorageFailure('Gagal menghapus cadangan foto.'),
+      );
     }
   }
 }

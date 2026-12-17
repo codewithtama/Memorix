@@ -13,12 +13,21 @@ CREATE TABLE IF NOT EXISTS public.kartu (
   lokasi_nama TEXT,
   storage_path TEXT,
   storage_paths TEXT[] DEFAULT '{}',
+  is_favorite BOOLEAN NOT NULL DEFAULT FALSE,
+  kategori TEXT,
+  suasana TEXT,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
 ALTER TABLE public.kartu
   ADD COLUMN IF NOT EXISTS storage_paths TEXT[] DEFAULT '{}';
+ALTER TABLE public.kartu
+  ADD COLUMN IF NOT EXISTS is_favorite BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE public.kartu
+  ADD COLUMN IF NOT EXISTS kategori TEXT;
+ALTER TABLE public.kartu
+  ADD COLUMN IF NOT EXISTS suasana TEXT;
 
 CREATE INDEX IF NOT EXISTS idx_kartu_user_tanggal
   ON public.kartu (user_id, tanggal DESC);

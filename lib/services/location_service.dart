@@ -58,7 +58,7 @@ class LocationService {
       if (!serviceEnabled) {
         return const Failure<LokasiHasil>(
           LocationFailure(
-            'Layanan GPS perangkat sedang nonaktif. Aktifkan GPS terlebih dahulu.',
+            'Lokasi perangkat sedang nonaktif. Aktifkan lokasi terlebih dahulu.',
           ),
         );
       }
@@ -99,9 +99,9 @@ class LocationService {
           lokasiNama: namaLokasi,
         ),
       );
-    } catch (e) {
-      return Failure<LokasiHasil>(
-        LocationFailure('Tidak dapat mengambil lokasi saat ini: $e'),
+    } catch (_) {
+      return const Failure<LokasiHasil>(
+        LocationFailure('Tidak dapat mengambil lokasi saat ini.'),
       );
     }
   }

@@ -65,6 +65,24 @@ void main() {
       expect(vm.filteredKartu.length, 1);
       expect(vm.filteredKartu.first.judul, 'Seminar Nasional');
 
+      vm.setSearchQuery('');
+      expect(vm.availableYears, <int>[2026]);
+      expect(vm.totalFoto, 2);
+      expect(vm.totalLokasiUnik, 2);
+
+      vm.setSelectedYear(2025);
+      expect(vm.filteredKartu, isEmpty);
+
+      vm.setSelectedYear(null);
+      expect(vm.filteredKartu.length, 2);
+
+      await vm.toggleFavorite(vm.filteredKartu.first);
+      vm.setOnlyFavorites(true);
+      expect(vm.filteredKartu.length, 1);
+
+      vm.setOnlyFavorites(false);
+      expect(vm.getRandomKartu(), isNotNull);
+
       await sqlite.close();
     },
   );

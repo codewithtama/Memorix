@@ -30,7 +30,7 @@ class _TimelinePageState extends State<TimelinePage> {
   Future<void> _refresh() async {
     final userId = context.read<AuthViewModel>().currentUser?.id;
     if (userId == null) return;
-    await context.read<TimelineViewModel>().loadTimeline(userId);
+    await context.read<TimelineViewModel>().sinkronisasiOtomatis(userId);
   }
 
   @override
@@ -38,8 +38,10 @@ class _TimelinePageState extends State<TimelinePage> {
     final colors = context.memorixColors;
     final textTheme = Theme.of(context).textTheme;
     final timelineVm = context.watch<TimelineViewModel>();
+    final user = context.watch<AuthViewModel>().currentUser;
     final items = timelineVm.filteredKartu;
     final throwback = timelineVm.kenanganTahunLalu;
+    final years = timelineVm.availableYears;
 
     if (timelineVm.isLoading && items.isEmpty) {
       return const Center(
@@ -85,7 +87,28 @@ class _TimelinePageState extends State<TimelinePage> {
       child: CustomScrollView(
         slivers: <Widget>[
           SliverPadding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+            sliver: SliverToBoxAdapter(
+              child: _TimelineGreetingHeader(
+                nama: user?.nama ?? 'Mahasiswa',
+                totalKartu: timelineVm.totalKartu,
+                isSyncing: timelineVm.isSyncing,
+                onRandomTap: timelineVm.totalKartu >= 2
+                    ? () {
+                        final randomKartu = timelineVm.getRandomKartu();
+                        if (randomKartu == null) return;
+                        Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => DetailKartuPage(kartu: randomKartu),
+                          ),
+                        );
+                      }
+                    : null,
+              ),
+            ),
+          ),
+          SliverPadding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
             sliver: SliverToBoxAdapter(
               child: TextField(
                 controller: _searchController,
@@ -107,6 +130,19 @@ class _TimelinePageState extends State<TimelinePage> {
               ),
             ),
           ),
+          if (timelineVm.totalKartu > 0)
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+              sliver: SliverToBoxAdapter(
+                child: _TimelineFilterBar(
+                  years: years,
+                  selectedYear: timelineVm.selectedYear,
+                  onlyFavorites: timelineVm.onlyFavorites,
+                  onSelectYear: timelineVm.setSelectedYear,
+                  onToggleFavorites: timelineVm.setOnlyFavorites,
+                ),
+              ),
+            ),
           if (throwback.isNotEmpty)
             SliverPadding(
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
@@ -182,11 +218,11 @@ class _ThrowbackBanner extends StatelessWidget {
           children: <Widget>[
             ClipRRect(
               borderRadius: BorderRadius.circular(10),
-              child: Image.memory(
-                kartu.fotoBlob,
+              child: Container(
                 width: 56,
                 height: 56,
-                fit: BoxFit.cover,
+                color: colors.cardSurface,
+                child: Image.memory(kartu.fotoBlob, fit: BoxFit.contain),
               ),
             ),
             const SizedBox(width: 12),
@@ -276,18 +312,24 @@ class _TimelineCardRow extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: <Widget>[
-                        AspectRatio(
-                          aspectRatio: 16 / 10,
+                        Container(
+                          color: colors.surface,
+                          constraints: const BoxConstraints(
+                            minHeight: 190,
+                            maxHeight: 340,
+                          ),
+                          width: double.infinity,
                           child: Stack(
-                            fit: StackFit.expand,
                             children: <Widget>[
-                              Hero(
-                                tag:
-                                    'kartu-foto-${kartu.id ?? kartu.createdAt.millisecondsSinceEpoch}',
-                                child: Image.memory(
-                                  kartu.fotoBlob,
-                                  fit: BoxFit.cover,
-                                  width: double.infinity,
+                              Center(
+                                child: Hero(
+                                  tag:
+                                      'kartu-foto-${kartu.id ?? kartu.createdAt.millisecondsSinceEpoch}',
+                                  child: Image.memory(
+                                    kartu.fotoBlob,
+                                    fit: BoxFit.contain,
+                                    width: double.infinity,
+                                  ),
                                 ),
                               ),
                               Positioned(
@@ -321,7 +363,48 @@ class _TimelineCardRow extends StatelessWidget {
                                     ),
                                   ),
                                   const Spacer(),
+                                  if (kartu.kategori != null &&
+                                      kartu.kategori!.isNotEmpty) ...<Widget>[
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 8,
+                                        vertical: 3,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: colors.accentMuted,
+                                        borderRadius: BorderRadius.circular(6),
+                                      ),
+                                      child: Text(
+                                        kartu.kategori!,
+                                        style: textTheme.labelMedium?.copyWith(
+                                          fontSize: 11,
+                                          color: colors.accent,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 6),
+                                  ],
                                   _SyncBadge(isSynced: kartu.isSynced),
+                                  const SizedBox(width: 4),
+                                  InkWell(
+                                    onTap: () => context
+                                        .read<TimelineViewModel>()
+                                        .toggleFavorite(kartu),
+                                    borderRadius: BorderRadius.circular(16),
+                                    child: Padding(
+                                      padding: const EdgeInsets.all(4),
+                                      child: Icon(
+                                        kartu.isFavorite
+                                            ? Icons.favorite
+                                            : Icons.favorite_border,
+                                        size: 18,
+                                        color: kartu.isFavorite
+                                            ? colors.danger
+                                            : colors.textMuted,
+                                      ),
+                                    ),
+                                  ),
                                 ],
                               ),
                               const SizedBox(height: 6),
@@ -482,13 +565,13 @@ class _SyncBadge extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
           Icon(
-            isSynced ? Icons.cloud_done_outlined : Icons.sd_storage_outlined,
+            isSynced ? Icons.cloud_done_outlined : Icons.schedule_outlined,
             size: 13,
             color: isSynced ? colors.accent : colors.textMuted,
           ),
           const SizedBox(width: 4),
           Text(
-            isSynced ? 'Tercadangkan' : 'Lokal',
+            isSynced ? 'Tersimpan' : 'Menunggu',
             style: textTheme.labelMedium?.copyWith(
               fontSize: 11,
               color: isSynced ? colors.accent : colors.textMuted,
@@ -578,6 +661,135 @@ class _DateOverlayPill extends StatelessWidget {
   }
 }
 
+class _TimelineGreetingHeader extends StatelessWidget {
+  const _TimelineGreetingHeader({
+    required this.nama,
+    required this.totalKartu,
+    required this.isSyncing,
+    this.onRandomTap,
+  });
+
+  final String nama;
+  final int totalKartu;
+  final bool isSyncing;
+  final VoidCallback? onRandomTap;
+
+  String _greetingText() {
+    final hour = DateTime.now().hour;
+    if (hour < 11) return 'Selamat pagi';
+    if (hour < 15) return 'Selamat siang';
+    if (hour < 19) return 'Selamat sore';
+    return 'Selamat malam';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.memorixColors;
+    final textTheme = Theme.of(context).textTheme;
+    final firstName = nama.trim().split(' ').first;
+
+    return Row(
+      children: <Widget>[
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Text(
+                '${_greetingText()}, $firstName',
+                style: textTheme.headlineSmall,
+              ),
+              const SizedBox(height: 2),
+              Text(
+                isSyncing
+                    ? 'Menyinkronkan kenangan...'
+                    : '$totalKartu kenangan tersimpan',
+                style: textTheme.bodyMedium?.copyWith(
+                  color: isSyncing ? colors.accent : colors.textMuted,
+                ),
+              ),
+            ],
+          ),
+        ),
+        if (isSyncing)
+          SizedBox(
+            width: 18,
+            height: 18,
+            child: CircularProgressIndicator(
+              strokeWidth: 2,
+              color: colors.accent,
+            ),
+          )
+        else if (onRandomTap != null)
+          IconButton(
+            onPressed: onRandomTap,
+            tooltip: 'Buka kenangan acak',
+            icon: Icon(Icons.shuffle_rounded, color: colors.accent),
+          ),
+      ],
+    );
+  }
+}
+
+class _TimelineFilterBar extends StatelessWidget {
+  const _TimelineFilterBar({
+    required this.years,
+    required this.selectedYear,
+    required this.onlyFavorites,
+    required this.onSelectYear,
+    required this.onToggleFavorites,
+  });
+
+  final List<int> years;
+  final int? selectedYear;
+  final bool onlyFavorites;
+  final ValueChanged<int?> onSelectYear;
+  final ValueChanged<bool> onToggleFavorites;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.memorixColors;
+
+    return SizedBox(
+      height: 38,
+      child: ListView(
+        scrollDirection: Axis.horizontal,
+        children: <Widget>[
+          ChoiceChip(
+            label: const Text('Semua'),
+            selected: selectedYear == null && !onlyFavorites,
+            onSelected: (_) {
+              onSelectYear(null);
+              onToggleFavorites(false);
+            },
+          ),
+          const SizedBox(width: 8),
+          FilterChip(
+            avatar: Icon(
+              onlyFavorites ? Icons.favorite : Icons.favorite_border,
+              size: 16,
+              color: onlyFavorites ? colors.danger : colors.textMuted,
+            ),
+            label: const Text('Favorit'),
+            selected: onlyFavorites,
+            onSelected: onToggleFavorites,
+          ),
+          if (years.length > 1) ...<Widget>[
+            const SizedBox(width: 8),
+            for (final year in years) ...<Widget>[
+              ChoiceChip(
+                label: Text('$year'),
+                selected: selectedYear == year,
+                onSelected: (_) => onSelectYear(year),
+              ),
+              const SizedBox(width: 8),
+            ],
+          ],
+        ],
+      ),
+    );
+  }
+}
+
 class _EmptyTimelineState extends StatelessWidget {
   const _EmptyTimelineState({
     required this.isSearching,
@@ -615,7 +827,7 @@ class _EmptyTimelineState extends StatelessWidget {
             Text(
               isSearching
                   ? 'Coba kata kunci lain untuk judul, catatan, atau lokasi.'
-                  : 'Abadikan momen kuliah pertama Anda dengan foto dan lokasi GPS.',
+                  : 'Abadikan momen kuliah pertamamu dengan foto dan lokasi.',
               style: textTheme.bodyMedium,
               textAlign: TextAlign.center,
             ),

@@ -70,7 +70,7 @@ class _GpsGateState extends State<GpsGate> with WidgetsBindingObserver {
             children: <Widget>[
               const CircularProgressIndicator(),
               const SizedBox(height: 14),
-              Text('Memeriksa kesiapan GPS...', style: textTheme.bodyMedium),
+              Text('Memeriksa lokasi...', style: textTheme.bodyMedium),
             ],
           ),
         ),
@@ -82,13 +82,13 @@ class _GpsGateState extends State<GpsGate> with WidgetsBindingObserver {
         _status == LocationGateStatus.permissionDeniedForever;
 
     final title = isServiceOff
-        ? 'Nyalakan GPS untuk Memorix'
+        ? 'Nyalakan lokasi untuk Memorix'
         : 'Izin lokasi diperlukan';
     final description = isServiceOff
-        ? 'Memorix membutuhkan GPS aktif agar setiap kartu kenangan otomatis mencatat lokasi momen Anda tanpa tombol manual.'
+        ? 'Aktifkan lokasi agar setiap momen kuliahmu otomatis mencatat tempat kenangan terjadi.'
         : isPermanentDenied
-        ? 'Izin lokasi ditolak permanen. Aktifkan izin lokasi melalui pengaturan aplikasi agar Memorix dapat digunakan.'
-        : 'Izinkan akses lokasi agar Memorix dapat menandai lokasi kartu kenangan Anda secara otomatis.';
+        ? 'Izin lokasi belum aktif. Buka pengaturan aplikasi untuk mengizinkan akses lokasi.'
+        : 'Izinkan akses lokasi agar Memorix dapat mencatat tempat kenanganmu secara otomatis.';
 
     return Scaffold(
       body: SafeArea(
@@ -148,7 +148,7 @@ class _GpsGateState extends State<GpsGate> with WidgetsBindingObserver {
                     ),
                     label: Text(
                       isServiceOff
-                          ? 'Aktifkan GPS'
+                          ? 'Aktifkan lokasi'
                           : isPermanentDenied
                           ? 'Buka pengaturan izin'
                           : 'Izinkan lokasi',
@@ -160,7 +160,7 @@ class _GpsGateState extends State<GpsGate> with WidgetsBindingObserver {
                     child: OutlinedButton(
                       onPressed: _isChecking ? null : _checkLocation,
                       child: Text(
-                        _isChecking ? 'Memeriksa GPS...' : 'Periksa ulang',
+                        _isChecking ? 'Memeriksa lokasi...' : 'Periksa ulang',
                       ),
                     ),
                   ),

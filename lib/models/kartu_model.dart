@@ -17,6 +17,9 @@ class KartuModel {
     this.fotoCount = 1,
     this.storagePath,
     this.storagePaths = const <String>[],
+    this.isFavorite = false,
+    this.kategori,
+    this.suasana,
     this.isSynced = false,
     required this.createdAt,
     required this.updatedAt,
@@ -36,6 +39,9 @@ class KartuModel {
   final int fotoCount;
   final String? storagePath;
   final List<String> storagePaths;
+  final bool isFavorite;
+  final String? kategori;
+  final String? suasana;
   final bool isSynced;
   final DateTime createdAt;
   final DateTime updatedAt;
@@ -55,6 +61,9 @@ class KartuModel {
     int? fotoCount,
     String? storagePath,
     List<String>? storagePaths,
+    bool? isFavorite,
+    String? kategori,
+    String? suasana,
     bool? isSynced,
     DateTime? createdAt,
     DateTime? updatedAt,
@@ -74,6 +83,9 @@ class KartuModel {
       fotoCount: fotoCount ?? this.fotoCount,
       storagePath: storagePath ?? this.storagePath,
       storagePaths: storagePaths ?? this.storagePaths,
+      isFavorite: isFavorite ?? this.isFavorite,
+      kategori: kategori ?? this.kategori,
+      suasana: suasana ?? this.suasana,
       isSynced: isSynced ?? this.isSynced,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
@@ -93,6 +105,9 @@ class KartuModel {
       'lokasi_nama': lokasiNama,
       'foto_blob': fotoBlob,
       'storage_path': storagePath,
+      'is_favorite': isFavorite ? 1 : 0,
+      'kategori': kategori,
+      'suasana': suasana,
       'is_synced': isSynced ? 1 : 0,
       'created_at': createdAt.toIso8601String(),
       'updated_at': updatedAt.toIso8601String(),
@@ -119,6 +134,9 @@ class KartuModel {
       fotoBlob: blob,
       fotoCount: count < 1 ? 1 : count,
       storagePath: map['storage_path'] as String?,
+      isFavorite: (map['is_favorite'] as int? ?? 0) == 1,
+      kategori: map['kategori'] as String?,
+      suasana: map['suasana'] as String?,
       isSynced: (map['is_synced'] as int? ?? 0) == 1,
       createdAt: DateTime.parse(map['created_at'] as String),
       updatedAt: DateTime.parse(map['updated_at'] as String),

@@ -11,7 +11,7 @@ class SqliteService {
     : _customOpener = customOpener;
 
   static const String _dbName = 'memorix_uas.db';
-  static const int _dbVersion = 3;
+  static const int _dbVersion = 4;
   static const String tableKartu = 'kartu';
   static const String tableKartuFoto = 'kartu_foto';
 
@@ -29,6 +29,9 @@ class SqliteService {
       k.lokasi_nama,
       k.foto_blob,
       k.storage_path,
+      k.is_favorite,
+      k.kategori,
+      k.suasana,
       k.is_synced,
       k.created_at,
       k.updated_at,
@@ -75,6 +78,9 @@ class SqliteService {
         lokasi_nama TEXT,
         foto_blob BLOB NOT NULL,
         storage_path TEXT,
+        is_favorite INTEGER NOT NULL DEFAULT 0,
+        kategori TEXT,
+        suasana TEXT,
         is_synced INTEGER NOT NULL DEFAULT 0,
         created_at TEXT NOT NULL,
         updated_at TEXT NOT NULL
@@ -116,6 +122,13 @@ class SqliteService {
         INSERT INTO $tableKartuFoto (kartu_id, urutan, foto_blob, storage_path)
         SELECT id, 0, foto_blob, storage_path FROM $tableKartu
       ''');
+    }
+    if (oldVersion < 4) {
+      await db.execute(
+        'ALTER TABLE $tableKartu ADD COLUMN is_favorite INTEGER NOT NULL DEFAULT 0',
+      );
+      await db.execute('ALTER TABLE $tableKartu ADD COLUMN kategori TEXT');
+      await db.execute('ALTER TABLE $tableKartu ADD COLUMN suasana TEXT');
     }
   }
 
@@ -280,6 +293,24 @@ class SqliteService {
         });
       }
     });
+  }
+
+  Future<void> setFavorite({
+    required int id,
+    required String userId,
+    required bool isFavorite,
+  }) async {
+    final db = await database;
+    await db.update(
+      tableKartu,
+      <String, Object?>{
+        'is_favorite': isFavorite ? 1 : 0,
+        'is_synced': 0,
+        'updated_at': DateTime.now().toIso8601String(),
+      },
+      where: 'id = ? AND user_id = ?',
+      whereArgs: <Object?>[id, userId],
+    );
   }
 
   Future<int> deleteKartu(int id, String userId) async {

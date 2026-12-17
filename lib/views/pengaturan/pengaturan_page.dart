@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/theme/app_theme.dart';
@@ -10,11 +9,11 @@ import '../../viewmodels/auth_viewmodel.dart';
 import '../../viewmodels/pengaturan_viewmodel.dart';
 import '../../viewmodels/timeline_viewmodel.dart';
 
-/// Menu 5: Halaman Pengaturan untuk pengingat kenangan, sinkronisasi cloud, dan keluar akun.
+/// Menu 5: Halaman Pengaturan untuk pengingat kenangan, cadangan otomatis, pembaruan, dan keluar akun.
 class PengaturanPage extends StatelessWidget {
   const PengaturanPage({super.key});
 
-  Future<void> _sinkronkanCloud(BuildContext context) async {
+  Future<void> _sinkronkanSekarang(BuildContext context) async {
     final userId = context.read<AuthViewModel>().currentUser?.id;
     if (userId == null) return;
 
@@ -27,15 +26,15 @@ class PengaturanPage extends StatelessWidget {
         AppSnackBar.show(
           context,
           data > 0
-              ? '$data foto kartu berhasil dicadangkan ke Supabase Storage.'
-              : 'Semua kartu sudah tercukupi cadangannya.',
+              ? '$data kenangan berhasil dicadangkan.'
+              : 'Semua kenangan sudah tersimpan aman.',
         );
       case Failure<int>(:final error):
         AppSnackBar.show(context, error.message);
     }
   }
 
-  Future<void> _pulihkanDariCloud(BuildContext context) async {
+  Future<void> _muatUlangKenangan(BuildContext context) async {
     final userId = context.read<AuthViewModel>().currentUser?.id;
     if (userId == null) return;
 
@@ -48,15 +47,15 @@ class PengaturanPage extends StatelessWidget {
         AppSnackBar.show(
           context,
           data > 0
-              ? '$data kartu kenangan berhasil dipulihkan dari cloud.'
-              : 'Tidak ada kartu baru di cloud untuk dipulihkan.',
+              ? '$data kenangan berhasil dimuat ulang.'
+              : 'Semua kenangan sudah lengkap di perangkat ini.',
         );
       case Failure<int>(:final error):
         AppSnackBar.show(context, error.message);
     }
   }
 
-  Future<void> _periksaPatch(BuildContext context) async {
+  Future<void> _periksaPembaruan(BuildContext context) async {
     final result = await context
         .read<PengaturanViewModel>()
         .periksaDanUnduhPatch();
@@ -64,15 +63,15 @@ class PengaturanPage extends StatelessWidget {
 
     final message = switch (result) {
       PatchCheckResult.updatedAndRestartRequired =>
-        'Patch baru berhasil diunduh. Tutup dan buka ulang aplikasi untuk menerapkan.',
+        'Pembaruan baru selesai diunduh. Buka ulang aplikasi untuk menerapkan.',
       PatchCheckResult.restartPending =>
-        'Patch sudah siap. Tutup dan buka ulang aplikasi untuk menerapkan.',
+        'Pembaruan sudah siap. Buka ulang aplikasi untuk menerapkan.',
       PatchCheckResult.alreadyUpToDate =>
-        'Aplikasi sudah menggunakan versi patch terbaru.',
+        'Aplikasi sudah menggunakan versi terbaru.',
       PatchCheckResult.unavailable =>
-        'Mode OTA Shorebird hanya aktif pada build Shorebird release.',
+        'Pembaruan otomatis belum tersedia di mode ini.',
       PatchCheckResult.failed =>
-        'Gagal memeriksa patch. Periksa koneksi internet Anda.',
+        'Gagal memeriksa pembaruan. Periksa koneksi internetmu.',
     };
     AppSnackBar.show(context, message);
   }
@@ -84,7 +83,7 @@ class PengaturanPage extends StatelessWidget {
       builder: (dialogContext) => AlertDialog(
         title: const Text('Keluar dari Memorix?'),
         content: const Text(
-          'Kartu yang tersimpan di perangkat tetap aman di SQLite, namun Anda perlu masuk lagi untuk melihatnya.',
+          'Kenanganmu tetap tersimpan aman. Kamu bisa masuk lagi kapan saja.',
         ),
         actions: <Widget>[
           TextButton(
@@ -125,9 +124,9 @@ class PengaturanPage extends StatelessWidget {
               SwitchListTile(
                 value: pengaturanVm.reminderEnabled,
                 onChanged: pengaturanVm.setReminderEnabled,
-                title: const Text('Pengingat kenangan bulanan'),
+                title: const Text('Pengingat kenangan'),
                 subtitle: const Text(
-                  'Ingatkan kartu yang dibuat pada tanggal sama di tahun lalu',
+                  'Ingatkan kenangan dari tanggal yang sama di tahun lalu',
                 ),
                 secondary: Icon(
                   Icons.notifications_active_outlined,
@@ -140,42 +139,27 @@ class PengaturanPage extends StatelessWidget {
                   Icons.notifications_outlined,
                   color: colors.accent,
                 ),
-                title: const Text('Uji notifikasi pengingat'),
-                subtitle: const Text('Tampilkan notifikasi lokal sekarang'),
+                title: const Text('Coba notifikasi pengingat'),
+                subtitle: const Text('Kirim contoh pengingat sekarang'),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () async {
                   await pengaturanVm.kirimUjiNotifikasi();
                   if (!context.mounted) return;
-                  AppSnackBar.show(context, 'Notifikasi pengingat dikirim.');
+                  AppSnackBar.show(context, 'Contoh pengingat dikirim.');
                 },
               ),
               const Divider(height: 1),
               ListTile(
-                leading: Icon(Icons.cloud_queue_outlined, color: colors.accent),
-                title: const Text('Status Firebase Cloud Messaging'),
+                leading: Icon(
+                  Icons.mark_chat_read_outlined,
+                  color: colors.accent,
+                ),
+                title: const Text('Notifikasi perangkat'),
                 subtitle: Text(
                   pengaturanVm.isFirebaseReady
-                      ? (pengaturanVm.fcmToken ?? 'FCM aktif, token tersedia')
-                      : 'FCM menunggu konfigurasi google-services.json',
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
+                      ? 'Aktif dan siap menerima pengingat'
+                      : 'Belum aktif di perangkat ini',
                 ),
-                trailing: pengaturanVm.fcmToken != null
-                    ? IconButton(
-                        tooltip: 'Salin FCM token',
-                        icon: const Icon(Icons.copy_outlined),
-                        onPressed: () async {
-                          await Clipboard.setData(
-                            ClipboardData(text: pengaturanVm.fcmToken!),
-                          );
-                          if (!context.mounted) return;
-                          AppSnackBar.show(
-                            context,
-                            'Token FCM disalin ke clipboard.',
-                          );
-                        },
-                      )
-                    : null,
               ),
             ],
           ),
@@ -185,13 +169,12 @@ class PengaturanPage extends StatelessWidget {
           child: Column(
             children: <Widget>[
               ListTile(
-                leading: Icon(
-                  Icons.cloud_upload_outlined,
-                  color: colors.accent,
-                ),
-                title: const Text('Cadangkan kartu ke Supabase'),
+                leading: Icon(Icons.cloud_done_outlined, color: colors.accent),
+                title: const Text('Cadangan otomatis'),
                 subtitle: Text(
-                  '${timelineVm.totalTertunda} kartu menunggu sinkronisasi cloud',
+                  timelineVm.totalTertunda == 0
+                      ? 'Semua kenangan aman tersimpan'
+                      : '${timelineVm.totalTertunda} kenangan menunggu cadangan',
                 ),
                 trailing: timelineVm.isSyncing
                     ? const SizedBox(
@@ -202,7 +185,7 @@ class PengaturanPage extends StatelessWidget {
                     : const Icon(Icons.sync),
                 onTap: timelineVm.isSyncing
                     ? null
-                    : () => _sinkronkanCloud(context),
+                    : () => _sinkronkanSekarang(context),
               ),
               const Divider(height: 1),
               ListTile(
@@ -210,14 +193,14 @@ class PengaturanPage extends StatelessWidget {
                   Icons.cloud_download_outlined,
                   color: colors.accent,
                 ),
-                title: const Text('Pulihkan kartu dari cloud'),
+                title: const Text('Muat ulang kenangan'),
                 subtitle: const Text(
-                  'Unduh kartu & foto dari Supabase jika belum ada di perangkat',
+                  'Ambil kembali kenangan yang pernah tersimpan',
                 ),
                 trailing: const Icon(Icons.download_outlined),
                 onTap: timelineVm.isSyncing
                     ? null
-                    : () => _pulihkanDariCloud(context),
+                    : () => _muatUlangKenangan(context),
               ),
             ],
           ),
@@ -226,13 +209,13 @@ class PengaturanPage extends StatelessWidget {
         Card(
           child: ListTile(
             leading: Icon(Icons.system_update_outlined, color: colors.accent),
-            title: const Text('Pembaruan aplikasi (OTA Patch)'),
+            title: const Text('Pembaruan aplikasi'),
             subtitle: Text(
               pengaturanVm.isShorebirdAvailable
                   ? (pengaturanVm.currentPatchNumber != null
-                        ? 'Shorebird aktif • Patch #${pengaturanVm.currentPatchNumber}'
-                        : 'Shorebird aktif • Versi rilis dasar')
-                  : 'Aktif otomatis saat di-build dengan Shorebird release',
+                        ? 'Versi terbaru (Pembaruan #${pengaturanVm.currentPatchNumber})'
+                        : 'Versi terbaru terpasang')
+                  : 'Pembaruan otomatis aktif pada versi rilis',
             ),
             trailing: pengaturanVm.isCheckingPatch
                 ? const SizedBox(
@@ -243,7 +226,7 @@ class PengaturanPage extends StatelessWidget {
                 : const Icon(Icons.refresh),
             onTap: pengaturanVm.isCheckingPatch
                 ? null
-                : () => _periksaPatch(context),
+                : () => _periksaPembaruan(context),
           ),
         ),
         const SizedBox(height: 20),
