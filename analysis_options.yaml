@@ -8,6 +8,9 @@ analyzer:
   errors:
     unused_import: warning
     unused_local_variable: warning
+  exclude:
+    - build/**
+    - android/**
 
 linter:
   rules:
