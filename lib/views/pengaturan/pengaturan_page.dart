@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/app_snackbar.dart';
 import '../../core/utils/result.dart';
+import '../../services/patch_service.dart';
 import '../../viewmodels/auth_viewmodel.dart';
 import '../../viewmodels/pengaturan_viewmodel.dart';
 import '../../viewmodels/timeline_viewmodel.dart';
@@ -53,6 +54,27 @@ class PengaturanPage extends StatelessWidget {
       case Failure<int>(:final error):
         AppSnackBar.show(context, error.message);
     }
+  }
+
+  Future<void> _periksaPatch(BuildContext context) async {
+    final result = await context
+        .read<PengaturanViewModel>()
+        .periksaDanUnduhPatch();
+    if (!context.mounted) return;
+
+    final message = switch (result) {
+      PatchCheckResult.updatedAndRestartRequired =>
+        'Patch baru berhasil diunduh. Tutup dan buka ulang aplikasi untuk menerapkan.',
+      PatchCheckResult.restartPending =>
+        'Patch sudah siap. Tutup dan buka ulang aplikasi untuk menerapkan.',
+      PatchCheckResult.alreadyUpToDate =>
+        'Aplikasi sudah menggunakan versi patch terbaru.',
+      PatchCheckResult.unavailable =>
+        'Mode OTA Shorebird hanya aktif pada build Shorebird release.',
+      PatchCheckResult.failed =>
+        'Gagal memeriksa patch. Periksa koneksi internet Anda.',
+    };
+    AppSnackBar.show(context, message);
   }
 
   Future<void> _konfirmasiLogout(BuildContext context) async {
@@ -198,6 +220,30 @@ class PengaturanPage extends StatelessWidget {
                     : () => _pulihkanDariCloud(context),
               ),
             ],
+          ),
+        ),
+        const SizedBox(height: 14),
+        Card(
+          child: ListTile(
+            leading: Icon(Icons.system_update_outlined, color: colors.accent),
+            title: const Text('Pembaruan aplikasi (OTA Patch)'),
+            subtitle: Text(
+              pengaturanVm.isShorebirdAvailable
+                  ? (pengaturanVm.currentPatchNumber != null
+                        ? 'Shorebird aktif • Patch #${pengaturanVm.currentPatchNumber}'
+                        : 'Shorebird aktif • Versi rilis dasar')
+                  : 'Aktif otomatis saat di-build dengan Shorebird release',
+            ),
+            trailing: pengaturanVm.isCheckingPatch
+                ? const SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Icon(Icons.refresh),
+            onTap: pengaturanVm.isCheckingPatch
+                ? null
+                : () => _periksaPatch(context),
           ),
         ),
         const SizedBox(height: 20),

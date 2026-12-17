@@ -3,24 +3,34 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/kartu_model.dart';
 import '../services/fcm_service.dart';
+import '../services/patch_service.dart';
 
-/// ViewModel untuk pengaturan pengingat kenangan dan status FCM.
+/// ViewModel untuk pengaturan pengingat kenangan, status FCM, dan OTA patch Shorebird.
 class PengaturanViewModel extends ChangeNotifier {
-  PengaturanViewModel({required FcmService fcmService})
-    : _fcmService = fcmService;
+  PengaturanViewModel({
+    required FcmService fcmService,
+    PatchService? patchService,
+  }) : _fcmService = fcmService,
+       _patchService = patchService ?? PatchService();
 
   static const String _reminderKey = 'memorix_reminder_enabled';
   static const String _lastReminderDateKey = 'memorix_last_reminder_date';
 
   final FcmService _fcmService;
+  final PatchService _patchService;
 
   bool _reminderEnabled = true;
   String? _fcmToken;
+  int? _currentPatchNumber;
+  bool _isCheckingPatch = false;
   bool _isLoading = false;
 
   bool get reminderEnabled => _reminderEnabled;
   String? get fcmToken => _fcmToken;
   bool get isFirebaseReady => _fcmService.isFirebaseReady;
+  bool get isShorebirdAvailable => _patchService.isAvailable;
+  int? get currentPatchNumber => _currentPatchNumber;
+  bool get isCheckingPatch => _isCheckingPatch;
   bool get isLoading => _isLoading;
 
   Future<void> loadSettings() async {
@@ -30,9 +40,22 @@ class PengaturanViewModel extends ChangeNotifier {
     final prefs = await SharedPreferences.getInstance();
     _reminderEnabled = prefs.getBool(_reminderKey) ?? true;
     _fcmToken = await _fcmService.getFcmToken();
+    _currentPatchNumber = await _patchService.getCurrentPatchNumber();
 
     _isLoading = false;
     notifyListeners();
+  }
+
+  Future<PatchCheckResult> periksaDanUnduhPatch() async {
+    _isCheckingPatch = true;
+    notifyListeners();
+
+    final result = await _patchService.checkAndDownloadPatch();
+    _currentPatchNumber = await _patchService.getCurrentPatchNumber();
+
+    _isCheckingPatch = false;
+    notifyListeners();
+    return result;
   }
 
   Future<void> setReminderEnabled(bool enabled) async {
