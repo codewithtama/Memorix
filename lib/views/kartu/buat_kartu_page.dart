@@ -239,8 +239,8 @@ class _BuatKartuPageState extends State<BuatKartuPage> {
         AppSnackBar.show(
           context,
           _isEditing
-              ? 'Kenangan "${data.judul}" berhasil diperbarui.'
-              : 'Kenangan "${data.judul}" berhasil disimpan.',
+              ? 'Perubahan kenangan berhasil disimpan.'
+              : 'Kenangan berhasil disimpan.',
         );
         if (_isEditing) {
           Navigator.of(context).pop(data);
@@ -298,31 +298,19 @@ class _BuatKartuPageState extends State<BuatKartuPage> {
             textInputAction: TextInputAction.next,
             maxLength: 80,
             decoration: const InputDecoration(
-              labelText: 'Judul momen',
+              labelText: 'Judul momen (opsional)',
               hintText: 'Mis. Presentasi UAS Mobile Programming',
             ),
-            validator: (value) {
-              if ((value?.trim() ?? '').isEmpty) {
-                return 'Judul momen tidak boleh kosong.';
-              }
-              return null;
-            },
           ),
           const SizedBox(height: 12),
           TextFormField(
             controller: _catatanController,
             maxLines: 4,
             decoration: const InputDecoration(
-              labelText: 'Catatan kenangan',
+              labelText: 'Catatan kenangan (opsional)',
               hintText: 'Ceritakan singkat apa yang terjadi pada momen ini...',
               alignLabelWithHint: true,
             ),
-            validator: (value) {
-              if ((value?.trim() ?? '').isEmpty) {
-                return 'Catatan singkat wajib diisi.';
-              }
-              return null;
-            },
           ),
           const SizedBox(height: 14),
           Text('Kategori momen', style: textTheme.labelLarge),

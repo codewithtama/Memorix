@@ -107,7 +107,11 @@ class _DetailKartuPageState extends State<DetailKartuPage> {
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: const Text('Hapus kenangan?'),
-        content: Text('Kenangan "${_kartu.judul}" akan dihapus permanen.'),
+        content: Text(
+          _kartu.judul.isNotEmpty
+              ? 'Kenangan "${_kartu.judul}" akan dihapus permanen.'
+              : 'Kenangan ini akan dihapus permanen.',
+        ),
         actions: <Widget>[
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(false),
@@ -173,7 +177,9 @@ class _DetailKartuPageState extends State<DetailKartuPage> {
           ),
           IconButton(
             onPressed: kartuVm.isSaving ? null : _toggleFavorite,
-            tooltip: _kartu.isFavorite ? 'Hapus dari favorit' : 'Tandai favorit',
+            tooltip: _kartu.isFavorite
+                ? 'Hapus dari favorit'
+                : 'Tandai favorit',
             icon: Icon(
               _kartu.isFavorite ? Icons.favorite : Icons.favorite_border,
               color: _kartu.isFavorite ? colors.danger : null,
@@ -343,9 +349,12 @@ class _DetailKartuPageState extends State<DetailKartuPage> {
               ),
             ),
           ],
-          const SizedBox(height: 18),
-          Text(_kartu.judul, style: textTheme.headlineSmall),
-          const SizedBox(height: 8),
+          if (_kartu.judul.isNotEmpty) ...<Widget>[
+            const SizedBox(height: 18),
+            Text(_kartu.judul, style: textTheme.headlineSmall),
+            const SizedBox(height: 8),
+          ] else
+            const SizedBox(height: 16),
           Wrap(
             spacing: 8,
             runSpacing: 8,
@@ -364,10 +373,7 @@ class _DetailKartuPageState extends State<DetailKartuPage> {
               if (_kartu.suasana != null && _kartu.suasana!.isNotEmpty)
                 _InfoChip(icon: Icons.mood_outlined, label: _kartu.suasana!),
               if (_kartu.kategori != null && _kartu.kategori!.isNotEmpty)
-                _InfoChip(
-                  icon: Icons.label_outline,
-                  label: _kartu.kategori!,
-                ),
+                _InfoChip(icon: Icons.label_outline, label: _kartu.kategori!),
               if (_kartu.suasana != null && _kartu.suasana!.isNotEmpty)
                 _InfoChip(icon: Icons.mood_outlined, label: _kartu.suasana!),
               _InfoChip(
@@ -378,20 +384,22 @@ class _DetailKartuPageState extends State<DetailKartuPage> {
               ),
             ],
           ),
-          const SizedBox(height: 18),
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  Text('Catatan momen', style: textTheme.titleMedium),
-                  const SizedBox(height: 8),
-                  Text(_kartu.catatan, style: textTheme.bodyLarge),
-                ],
+          if (_kartu.catatan.isNotEmpty) ...<Widget>[
+            const SizedBox(height: 18),
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text('Catatan momen', style: textTheme.titleMedium),
+                    const SizedBox(height: 8),
+                    Text(_kartu.catatan, style: textTheme.bodyLarge),
+                  ],
+                ),
               ),
             ),
-          ),
+          ],
           const SizedBox(height: 20),
           Row(
             children: <Widget>[

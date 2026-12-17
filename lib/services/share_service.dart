@@ -35,9 +35,11 @@ class ShareService {
         'd MMMM yyyy',
         'id_ID',
       ).format(kartu.tanggal);
-      final buffer = StringBuffer()
-        ..writeln(kartu.judul)
-        ..writeln(tanggalText);
+      final buffer = StringBuffer();
+      if (kartu.judul.trim().isNotEmpty) {
+        buffer.writeln(kartu.judul.trim());
+      }
+      buffer.writeln(tanggalText);
       if (kartu.lokasiNama != null && kartu.lokasiNama!.trim().isNotEmpty) {
         buffer.writeln('Lokasi: ${kartu.lokasiNama!.trim()}');
       }

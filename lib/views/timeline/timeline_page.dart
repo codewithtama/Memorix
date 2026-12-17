@@ -239,7 +239,7 @@ class _ThrowbackBanner extends StatelessWidget {
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    kartu.judul,
+                    kartu.judul.isNotEmpty ? kartu.judul : 'Momen kuliah',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: textTheme.titleMedium,
@@ -407,13 +407,15 @@ class _TimelineCardRow extends StatelessWidget {
                                   ),
                                 ],
                               ),
-                              const SizedBox(height: 6),
-                              Text(
-                                kartu.judul,
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                style: textTheme.titleLarge,
-                              ),
+                              if (kartu.judul.isNotEmpty) ...<Widget>[
+                                const SizedBox(height: 6),
+                                Text(
+                                  kartu.judul,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: textTheme.titleLarge,
+                                ),
+                              ],
                               if (kartu.catatan.isNotEmpty) ...<Widget>[
                                 const SizedBox(height: 4),
                                 Text(
