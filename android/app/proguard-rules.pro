@@ -15,3 +15,6 @@
 -keep class com.google.firebase.** { *; }
 -keep class com.google.android.gms.** { *; }
 -dontwarn com.google.errorprone.annotations.**
+
+# Flutter PlayStoreDeferredComponentManager (tidak dipakai kecuali deferred components aktif)
+-dontwarn com.google.android.play.core.**
