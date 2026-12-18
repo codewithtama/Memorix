@@ -32,7 +32,10 @@ ALTER TABLE public.kartu
 CREATE INDEX IF NOT EXISTS idx_kartu_user_tanggal
   ON public.kartu (user_id, tanggal DESC);
 
--- 2. Aktifkan Row Level Security (RLS) agar tiap pengguna hanya mengakses datanya sendiri
+-- 2. Berikan hak akses tabel ke role authenticated dan aktifkan Row Level Security (RLS)
+GRANT USAGE ON SCHEMA public TO authenticated;
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.kartu TO authenticated;
+
 ALTER TABLE public.kartu ENABLE ROW LEVEL SECURITY;
 
 DROP POLICY IF EXISTS "Users can view own kartu" ON public.kartu;
