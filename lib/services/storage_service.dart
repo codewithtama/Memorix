@@ -12,17 +12,45 @@ class StorageService {
   SupabaseClient? get _client =>
       AppEnv.isSupabaseConfigured ? Supabase.instance.client : null;
 
+  Future<Result<SupabaseClient>> _requireAuthenticatedClient() async {
+    final client = _client;
+    if (client == null) {
+      return const Failure<SupabaseClient>(
+        StorageFailure('Layanan cadangan belum siap.'),
+      );
+    }
+    final session = client.auth.currentSession;
+    if (session == null) {
+      return const Failure<SupabaseClient>(
+        StorageFailure(
+          'Sesi akun berakhir. Silakan keluar lalu masuk kembali.',
+        ),
+      );
+    }
+    if (session.isExpired) {
+      try {
+        await client.auth.refreshSession();
+      } catch (_) {
+        return const Failure<SupabaseClient>(
+          StorageFailure(
+            'Sesi akun berakhir. Silakan keluar lalu masuk kembali.',
+          ),
+        );
+      }
+    }
+    return Success<SupabaseClient>(client);
+  }
+
   Future<Result<String>> uploadFoto({
     required String userId,
     required int kartuId,
     required Uint8List bytes,
   }) async {
-    final client = _client;
-    if (client == null) {
-      return const Failure<String>(
-        StorageFailure('Layanan cadangan belum siap.'),
-      );
+    final clientResult = await _requireAuthenticatedClient();
+    if (clientResult is Failure<SupabaseClient>) {
+      return Failure<String>(clientResult.error);
     }
+    final client = (clientResult as Success<SupabaseClient>).data;
 
     final filePath =
         '$userId/kartu_${kartuId}_${DateTime.now().millisecondsSinceEpoch}.jpg';
@@ -49,12 +77,16 @@ class StorageService {
   }
 
   Future<Result<Uint8List>> downloadFoto(String storagePath) async {
-    final client = _client;
-    if (client == null || storagePath.isEmpty) {
+    if (storagePath.isEmpty) {
       return const Failure<Uint8List>(
         StorageFailure('Path foto cloud tidak valid.'),
       );
     }
+    final clientResult = await _requireAuthenticatedClient();
+    if (clientResult is Failure<SupabaseClient>) {
+      return Failure<Uint8List>(clientResult.error);
+    }
+    final client = (clientResult as Success<SupabaseClient>).data;
     try {
       final bytes = await client.storage
           .from(AppEnv.storageBucket)
@@ -70,10 +102,14 @@ class StorageService {
   }
 
   Future<Result<void>> deleteFoto(String storagePath) async {
-    final client = _client;
-    if (client == null || storagePath.isEmpty) {
+    if (storagePath.isEmpty) {
       return const Success<void>(null);
     }
+    final clientResult = await _requireAuthenticatedClient();
+    if (clientResult is Failure<SupabaseClient>) {
+      return Failure<void>(clientResult.error);
+    }
+    final client = (clientResult as Success<SupabaseClient>).data;
     try {
       await client.storage.from(AppEnv.storageBucket).remove(<String>[
         storagePath,

@@ -35,6 +35,7 @@ CREATE INDEX IF NOT EXISTS idx_kartu_user_tanggal
 -- 2. Berikan hak akses tabel ke role authenticated dan aktifkan Row Level Security (RLS)
 GRANT USAGE ON SCHEMA public TO authenticated;
 GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.kartu TO authenticated;
+GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO authenticated;
 
 ALTER TABLE public.kartu ENABLE ROW LEVEL SECURITY;
 
@@ -103,3 +104,5 @@ CREATE POLICY "Users can delete own photos"
     bucket_id = 'memorix-photos'
     AND (storage.foldername(name))[1] = auth.uid()::text
   );
+
+NOTIFY pgrst, 'reload schema';

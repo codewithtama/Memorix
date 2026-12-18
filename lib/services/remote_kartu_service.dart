@@ -78,6 +78,35 @@ class RemoteKartuService {
   SupabaseClient? get _client =>
       AppEnv.isSupabaseConfigured ? Supabase.instance.client : null;
 
+  Future<Result<SupabaseClient>> _requireAuthenticatedClient() async {
+    final client = _client;
+    if (client == null) {
+      return const Failure<SupabaseClient>(
+        StorageFailure('Layanan cadangan belum siap.'),
+      );
+    }
+    final session = client.auth.currentSession;
+    if (session == null) {
+      return const Failure<SupabaseClient>(
+        StorageFailure(
+          'Sesi akun berakhir. Silakan keluar lalu masuk kembali.',
+        ),
+      );
+    }
+    if (session.isExpired) {
+      try {
+        await client.auth.refreshSession();
+      } catch (_) {
+        return const Failure<SupabaseClient>(
+          StorageFailure(
+            'Sesi akun berakhir. Silakan keluar lalu masuk kembali.',
+          ),
+        );
+      }
+    }
+    return Success<SupabaseClient>(client);
+  }
+
   bool _isMissingExtendedColumn(PostgrestException e) {
     final msg = e.message.toLowerCase();
     return e.code == 'PGRST204' ||
@@ -89,12 +118,11 @@ class RemoteKartuService {
   }
 
   Future<Result<String>> upsertKartu(KartuModel kartu) async {
-    final client = _client;
-    if (client == null) {
-      return const Failure<String>(
-        StorageFailure('Layanan cadangan belum siap.'),
-      );
+    final clientResult = await _requireAuthenticatedClient();
+    if (clientResult is Failure<SupabaseClient>) {
+      return Failure<String>(clientResult.error);
     }
+    final client = (clientResult as Success<SupabaseClient>).data;
 
     final corePayload = <String, dynamic>{
       if (kartu.remoteId != null) 'id': kartu.remoteId,
@@ -148,12 +176,11 @@ class RemoteKartuService {
   }
 
   Future<Result<List<RemoteKartuRecord>>> fetchAllKartu(String userId) async {
-    final client = _client;
-    if (client == null) {
-      return const Failure<List<RemoteKartuRecord>>(
-        StorageFailure('Layanan cadangan belum siap.'),
-      );
+    final clientResult = await _requireAuthenticatedClient();
+    if (clientResult is Failure<SupabaseClient>) {
+      return Failure<List<RemoteKartuRecord>>(clientResult.error);
     }
+    final client = (clientResult as Success<SupabaseClient>).data;
 
     try {
       final rows = await client
@@ -199,10 +226,14 @@ class RemoteKartuService {
   }
 
   Future<Result<void>> deleteKartu(String remoteId) async {
-    final client = _client;
-    if (client == null || remoteId.isEmpty) {
+    if (remoteId.isEmpty) {
       return const Success<void>(null);
     }
+    final clientResult = await _requireAuthenticatedClient();
+    if (clientResult is Failure<SupabaseClient>) {
+      return Failure<void>(clientResult.error);
+    }
+    final client = (clientResult as Success<SupabaseClient>).data;
 
     try {
       await client.from(_table).delete().eq('id', remoteId);
