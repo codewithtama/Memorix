@@ -72,9 +72,21 @@ class RemoteKartuService {
   static const String _table = 'kartu';
   static const String _selectColumns =
       'id, user_id, judul, catatan, tanggal, latitude, longitude, lokasi_nama, storage_path, storage_paths, is_favorite, kategori, suasana, created_at, updated_at';
+  static const String _coreSelectColumns =
+      'id, user_id, judul, catatan, tanggal, latitude, longitude, lokasi_nama, storage_path, created_at, updated_at';
 
   SupabaseClient? get _client =>
       AppEnv.isSupabaseConfigured ? Supabase.instance.client : null;
+
+  bool _isMissingExtendedColumn(PostgrestException e) {
+    final msg = e.message.toLowerCase();
+    return e.code == 'PGRST204' ||
+        e.code == '42703' ||
+        msg.contains('storage_paths') ||
+        msg.contains('is_favorite') ||
+        msg.contains('kategori') ||
+        msg.contains('suasana');
+  }
 
   Future<Result<String>> upsertKartu(KartuModel kartu) async {
     final client = _client;
@@ -84,7 +96,7 @@ class RemoteKartuService {
       );
     }
 
-    final payload = <String, dynamic>{
+    final corePayload = <String, dynamic>{
       if (kartu.remoteId != null) 'id': kartu.remoteId,
       'user_id': kartu.userId,
       'judul': kartu.judul,
@@ -94,22 +106,39 @@ class RemoteKartuService {
       'longitude': kartu.longitude,
       'lokasi_nama': kartu.lokasiNama,
       'storage_path': kartu.storagePath,
+      'created_at': kartu.createdAt.toIso8601String(),
+      'updated_at': kartu.updatedAt.toIso8601String(),
+    };
+    final fullPayload = <String, dynamic>{
+      ...corePayload,
       'storage_paths': kartu.storagePaths,
       'is_favorite': kartu.isFavorite,
       'kategori': kartu.kategori,
       'suasana': kartu.suasana,
-      'created_at': kartu.createdAt.toIso8601String(),
-      'updated_at': kartu.updatedAt.toIso8601String(),
     };
 
     try {
       final row = await client
           .from(_table)
-          .upsert(payload)
+          .upsert(fullPayload)
           .select('id')
           .single();
       return Success<String>(row['id'] as String);
     } on PostgrestException catch (e) {
+      if (_isMissingExtendedColumn(e)) {
+        try {
+          final row = await client
+              .from(_table)
+              .upsert(corePayload)
+              .select('id')
+              .single();
+          return Success<String>(row['id'] as String);
+        } on PostgrestException catch (fallbackError) {
+          return Failure<String>(
+            StorageFailure(fallbackError.message, fallbackError.code),
+          );
+        }
+      }
       return Failure<String>(StorageFailure(e.message, e.code));
     } catch (_) {
       return const Failure<String>(
@@ -139,6 +168,24 @@ class RemoteKartuService {
           .toList();
       return Success<List<RemoteKartuRecord>>(records);
     } on PostgrestException catch (e) {
+      if (_isMissingExtendedColumn(e)) {
+        try {
+          final rows = await client
+              .from(_table)
+              .select(_coreSelectColumns)
+              .eq('user_id', userId)
+              .order('tanggal', ascending: false);
+          final records = (rows as List<dynamic>)
+              .cast<Map<String, dynamic>>()
+              .map(RemoteKartuRecord.fromJson)
+              .toList();
+          return Success<List<RemoteKartuRecord>>(records);
+        } on PostgrestException catch (fallbackError) {
+          return Failure<List<RemoteKartuRecord>>(
+            StorageFailure(fallbackError.message, fallbackError.code),
+          );
+        }
+      }
       return Failure<List<RemoteKartuRecord>>(
         StorageFailure(e.message, e.code),
       );

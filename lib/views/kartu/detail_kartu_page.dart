@@ -176,16 +176,6 @@ class _DetailKartuPageState extends State<DetailKartuPage> {
             ),
           ),
           IconButton(
-            onPressed: kartuVm.isSaving ? null : _toggleFavorite,
-            tooltip: _kartu.isFavorite
-                ? 'Hapus dari favorit'
-                : 'Tandai favorit',
-            icon: Icon(
-              _kartu.isFavorite ? Icons.favorite : Icons.favorite_border,
-              color: _kartu.isFavorite ? colors.danger : null,
-            ),
-          ),
-          IconButton(
             onPressed: kartuVm.isSaving ? null : _bagikanKartu,
             tooltip: 'Bagikan kenangan',
             icon: const Icon(Icons.share_outlined),

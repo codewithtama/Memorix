@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/utils/app_snackbar.dart';
+import '../../services/patch_service.dart';
 import '../../viewmodels/auth_viewmodel.dart';
 import '../../viewmodels/pengaturan_viewmodel.dart';
 import '../../viewmodels/timeline_viewmodel.dart';
@@ -51,6 +52,16 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
         );
         if (!mounted) return;
         await timelineVm.sinkronisasiOtomatis(userId);
+      }
+      if (!mounted) return;
+      final patchResult = await pengaturanVm.periksaDanUnduhPatch();
+      if (!mounted) return;
+      if (patchResult == PatchCheckResult.updatedAndRestartRequired ||
+          patchResult == PatchCheckResult.restartPending) {
+        AppSnackBar.show(
+          context,
+          'Pembaruan baru sudah siap. Buka ulang aplikasi untuk menerapkan.',
+        );
       }
     });
   }

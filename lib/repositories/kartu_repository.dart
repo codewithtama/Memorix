@@ -84,8 +84,11 @@ class KartuRepository {
         return Success<KartuModel>(saved);
       }
 
-      final synced = await _pushKartuKeCloud(saved);
-      return Success<KartuModel>(synced ?? saved);
+      final syncedResult = await _pushKartuKeCloud(saved);
+      if (syncedResult is Success<KartuModel>) {
+        return syncedResult;
+      }
+      return Success<KartuModel>(saved);
     } catch (_) {
       return const Failure<KartuModel>(
         DatabaseFailure('Gagal menyimpan kenangan. Coba lagi.'),
@@ -112,12 +115,12 @@ class KartuRepository {
       await _sqlite.updateKartuWithPhotos(updated, effectiveFotos);
 
       if (updated.id != null) {
-        final synced = await _pushKartuKeCloud(
+        final syncedResult = await _pushKartuKeCloud(
           updated,
           uploadFotoBaru: fotoBerubah || (updated.storagePath ?? '').isEmpty,
         );
-        if (synced != null) {
-          return Success<KartuModel>(synced);
+        if (syncedResult is Success<KartuModel>) {
+          return syncedResult;
         }
       }
 
@@ -203,21 +206,24 @@ class KartuRepository {
 
       for (final kartu in tertunda) {
         final fotos = await _sqlite.getFotoListByKartuId(kartu.id!);
+        final savedPaths = await _sqlite.getStoragePathsByKartuId(kartu.id!);
         final fullKartu = kartu.copyWith(
           fotoList: fotos.isNotEmpty ? fotos : <Uint8List>[kartu.fotoBlob],
+          storagePaths: savedPaths.isNotEmpty
+              ? savedPaths
+              : (kartu.storagePath != null && kartu.storagePath!.isNotEmpty
+                    ? <String>[kartu.storagePath!]
+                    : const <String>[]),
         );
-        final synced = await _pushKartuKeCloud(
+        final syncedResult = await _pushKartuKeCloud(
           fullKartu,
-          uploadFotoBaru: (kartu.storagePath ?? '').isEmpty,
+          uploadFotoBaru:
+              (kartu.storagePath ?? '').isEmpty && savedPaths.isEmpty,
         );
-        if (synced != null) {
+        if (syncedResult is Success<KartuModel>) {
           berhasil++;
-        } else if (berhasil == 0) {
-          return const Failure<int>(
-            StorageFailure(
-              'Gagal menyinkronkan kenangan. Periksa koneksi internetmu.',
-            ),
-          );
+        } else if (berhasil == 0 && syncedResult is Failure<KartuModel>) {
+          return Failure<int>(syncedResult.error);
         }
       }
 
@@ -303,11 +309,15 @@ class KartuRepository {
     }
   }
 
-  Future<KartuModel?> _pushKartuKeCloud(
+  Future<Result<KartuModel>> _pushKartuKeCloud(
     KartuModel kartu, {
     bool uploadFotoBaru = true,
   }) async {
-    if (kartu.id == null) return null;
+    if (kartu.id == null) {
+      return const Failure<KartuModel>(
+        ValidationFailure('Kenangan belum memiliki identitas lokal.'),
+      );
+    }
 
     final fotos = kartu.fotoList.isNotEmpty
         ? kartu.fotoList
@@ -322,10 +332,10 @@ class KartuRepository {
           kartuId: kartu.id! * 100 + i,
           bytes: fotos[i],
         );
-        if (uploadResult is! Success<String>) {
-          return null;
+        if (uploadResult is Failure<String>) {
+          return Failure<KartuModel>(uploadResult.error);
         }
-        uploaded.add(uploadResult.data);
+        uploaded.add((uploadResult as Success<String>).data);
       }
       storagePaths = uploaded;
     }
@@ -336,11 +346,11 @@ class KartuRepository {
       storagePaths: storagePaths,
     );
     final remoteResult = await _remote.upsertKartu(withStorage);
-    if (remoteResult is! Success<String>) {
-      return null;
+    if (remoteResult is Failure<String>) {
+      return Failure<KartuModel>(remoteResult.error);
     }
 
-    final remoteId = remoteResult.data;
+    final remoteId = (remoteResult as Success<String>).data;
     await _sqlite.markSynced(
       id: kartu.id!,
       userId: kartu.userId,
@@ -349,6 +359,8 @@ class KartuRepository {
       remoteId: remoteId,
     );
 
-    return withStorage.copyWith(remoteId: remoteId, isSynced: true);
+    return Success<KartuModel>(
+      withStorage.copyWith(remoteId: remoteId, isSynced: true),
+    );
   }
 }

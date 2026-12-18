@@ -35,7 +35,7 @@ class StorageService {
             bytes,
             fileOptions: const FileOptions(
               contentType: 'image/jpeg',
-              upsert: true,
+              upsert: false,
             ),
           );
       return Success<String>(filePath);
