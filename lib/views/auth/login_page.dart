@@ -41,6 +41,58 @@ class _LoginPageState extends State<LoginPage> {
     }
   }
 
+  Future<void> _bukaLupaSandi() async {
+    final resetController = TextEditingController(
+      text: _emailController.text.trim(),
+    );
+    final email = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Atur ulang kata sandi'),
+        content: TextField(
+          controller: resetController,
+          keyboardType: TextInputType.emailAddress,
+          autocorrect: false,
+          enableSuggestions: false,
+          decoration: const InputDecoration(
+            labelText: 'Email terdaftar',
+            hintText: 'nama@student.unpam.ac.id',
+          ),
+        ),
+        actions: <Widget>[
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(minimumSize: const Size(0, 44)),
+            onPressed: () =>
+                Navigator.of(dialogContext).pop(resetController.text.trim()),
+            child: const Text('Kirim'),
+          ),
+        ],
+      ),
+    );
+    resetController.dispose();
+
+    if (!mounted) return;
+    if (email == null || email.isEmpty || !email.contains('@')) {
+      return;
+    }
+
+    final authVm = context.read<AuthViewModel>();
+    final ok = await authVm.resetPassword(email);
+    if (!mounted) return;
+    if (ok) {
+      AppSnackBar.show(
+        context,
+        'Tautan atur ulang kata sandi telah dikirim ke emailmu.',
+      );
+    } else if (authVm.errorMessage != null) {
+      AppSnackBar.show(context, authVm.errorMessage!);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final colors = context.memorixColors;
@@ -93,6 +145,8 @@ class _LoginPageState extends State<LoginPage> {
                     TextFormField(
                       controller: _emailController,
                       keyboardType: TextInputType.emailAddress,
+                      autocorrect: false,
+                      enableSuggestions: false,
                       textInputAction: TextInputAction.next,
                       decoration: const InputDecoration(
                         labelText: 'Email mahasiswa',
@@ -111,6 +165,8 @@ class _LoginPageState extends State<LoginPage> {
                     TextFormField(
                       controller: _passwordController,
                       obscureText: _obscurePassword,
+                      autocorrect: false,
+                      enableSuggestions: false,
                       textInputAction: TextInputAction.done,
                       onFieldSubmitted: (_) => _submit(),
                       decoration: InputDecoration(
@@ -139,7 +195,14 @@ class _LoginPageState extends State<LoginPage> {
                         return null;
                       },
                     ),
-                    const SizedBox(height: 22),
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: TextButton(
+                        onPressed: authVm.isLoading ? null : _bukaLupaSandi,
+                        child: const Text('Lupa kata sandi?'),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
                     FilledButton(
                       onPressed: authVm.isLoading ? null : _submit,
                       child: authVm.isLoading

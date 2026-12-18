@@ -143,6 +143,24 @@ class AuthViewModel extends ChangeNotifier {
     }
   }
 
+  Future<bool> resetPassword(String email) async {
+    _setLoading(true);
+    _errorMessage = null;
+
+    final result = await _authService.resetPassword(email);
+    _setLoading(false);
+
+    switch (result) {
+      case Success<void>():
+        notifyListeners();
+        return true;
+      case Failure<void>(:final error):
+        _errorMessage = error.message;
+        notifyListeners();
+        return false;
+    }
+  }
+
   Future<bool> logout() async {
     _setLoading(true);
     _errorMessage = null;

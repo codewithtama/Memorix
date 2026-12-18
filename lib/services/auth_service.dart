@@ -41,7 +41,7 @@ class AuthService {
 
     try {
       final response = await client.auth.signInWithPassword(
-        email: email.trim(),
+        email: email.trim().toLowerCase(),
         password: password,
       );
       final user = response.user;
@@ -76,7 +76,7 @@ class AuthService {
 
     try {
       final response = await client.auth.signUp(
-        email: email.trim(),
+        email: email.trim().toLowerCase(),
         password: password,
         data: <String, dynamic>{'nama': nama.trim()},
       );
@@ -143,6 +143,28 @@ class AuthService {
     } catch (_) {
       return const Failure<PenggunaModel>(
         AuthFailure('Gagal memperbarui profil. Periksa koneksi internetmu.'),
+      );
+    }
+  }
+
+  Future<Result<void>> resetPassword(String email) async {
+    final client = _client;
+    if (client == null) {
+      return const Failure<void>(
+        AuthFailure('Layanan akun sedang tidak tersedia saat ini.'),
+      );
+    }
+
+    try {
+      await client.auth.resetPasswordForEmail(email.trim().toLowerCase());
+      return const Success<void>(null);
+    } on AuthException catch (e) {
+      return Failure<void>(
+        AuthFailure(_friendlyAuthMessage(e.message), e.statusCode),
+      );
+    } catch (_) {
+      return const Failure<void>(
+        AuthFailure('Gagal mengirim tautan atur ulang kata sandi.'),
       );
     }
   }
