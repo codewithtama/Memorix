@@ -181,8 +181,13 @@ void main() {
 
       expect(find.byIcon(Icons.favorite_border), findsOneWidget);
       expect(find.byIcon(Icons.share_outlined), findsOneWidget);
-      expect(find.byIcon(Icons.edit_outlined), findsOneWidget);
-      expect(find.byIcon(Icons.delete_outline), findsOneWidget);
+      expect(find.text('Ubah kartu'), findsNothing);
+      expect(find.byType(PopupMenuButton<String>), findsOneWidget);
+
+      await tester.tap(find.byType(PopupMenuButton<String>));
+      await tester.pumpAndSettle();
+      expect(find.text('Ubah kenangan'), findsOneWidget);
+      expect(find.text('Hapus kenangan'), findsOneWidget);
       expect(find.text('Pencapaian'), findsAtLeastNWidgets(1));
       expect(find.text('Bangga'), findsAtLeastNWidgets(1));
     },

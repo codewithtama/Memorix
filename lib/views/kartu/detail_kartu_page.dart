@@ -180,15 +180,37 @@ class _DetailKartuPageState extends State<DetailKartuPage> {
             tooltip: 'Bagikan kenangan',
             icon: const Icon(Icons.share_outlined),
           ),
-          IconButton(
-            onPressed: kartuVm.isSaving ? null : _bukaEdit,
-            tooltip: 'Ubah kartu',
-            icon: const Icon(Icons.edit_outlined),
-          ),
-          IconButton(
-            onPressed: kartuVm.isSaving ? null : _konfirmasiHapus,
-            tooltip: 'Hapus kartu',
-            icon: Icon(Icons.delete_outline, color: colors.danger),
+          PopupMenuButton<String>(
+            enabled: !kartuVm.isSaving,
+            tooltip: 'Opsi lainnya',
+            onSelected: (value) {
+              if (value == 'edit') {
+                _bukaEdit();
+              } else if (value == 'delete') {
+                _konfirmasiHapus();
+              }
+            },
+            itemBuilder: (context) => <PopupMenuEntry<String>>[
+              const PopupMenuItem<String>(
+                value: 'edit',
+                child: ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: Icon(Icons.edit_outlined),
+                  title: Text('Ubah kenangan'),
+                ),
+              ),
+              PopupMenuItem<String>(
+                value: 'delete',
+                child: ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: Icon(Icons.delete_outline, color: colors.danger),
+                  title: Text(
+                    'Hapus kenangan',
+                    style: TextStyle(color: colors.danger),
+                  ),
+                ),
+              ),
+            ],
           ),
         ],
       ),
@@ -390,27 +412,6 @@ class _DetailKartuPageState extends State<DetailKartuPage> {
               ),
             ),
           ],
-          const SizedBox(height: 20),
-          Row(
-            children: <Widget>[
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: kartuVm.isSaving ? null : _bukaEdit,
-                  icon: const Icon(Icons.edit_outlined),
-                  label: const Text('Ubah kartu'),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: FilledButton.icon(
-                  style: FilledButton.styleFrom(backgroundColor: colors.danger),
-                  onPressed: kartuVm.isSaving ? null : _konfirmasiHapus,
-                  icon: const Icon(Icons.delete_outline),
-                  label: const Text('Hapus'),
-                ),
-              ),
-            ],
-          ),
         ],
       ),
     );

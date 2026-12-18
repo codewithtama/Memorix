@@ -7,14 +7,11 @@ import '../../viewmodels/auth_viewmodel.dart';
 import '../../viewmodels/pengaturan_viewmodel.dart';
 import '../../viewmodels/timeline_viewmodel.dart';
 import 'kartu/buat_kartu_page.dart';
-import 'kartu/detail_kartu_page.dart';
 import 'pengaturan/pengaturan_page.dart';
 import 'profil/profil_page.dart';
 import 'timeline/timeline_page.dart';
 
-enum _MenuPilihan { timeline, buatKartu, detailKartu, profil, pengaturan }
-
-/// Shell navigasi utama yang menyediakan 5 menu utama Memorix.
+/// Shell navigasi utama Memorix.
 class HomeShell extends StatefulWidget {
   const HomeShell({super.key});
 
@@ -82,33 +79,6 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     }
   }
 
-  void _handleOptionMenu(_MenuPilihan pilihan) {
-    switch (pilihan) {
-      case _MenuPilihan.timeline:
-        setState(() => _selectedIndex = 0);
-      case _MenuPilihan.buatKartu:
-        setState(() => _selectedIndex = 1);
-      case _MenuPilihan.detailKartu:
-        final terbaru = context.read<TimelineViewModel>().kartuTerbaru;
-        if (terbaru == null) {
-          AppSnackBar.show(
-            context,
-            'Belum ada kartu. Buat kartu pertama Anda terlebih dahulu.',
-          );
-          return;
-        }
-        Navigator.of(context).push(
-          MaterialPageRoute<void>(
-            builder: (_) => DetailKartuPage(kartu: terbaru),
-          ),
-        );
-      case _MenuPilihan.profil:
-        setState(() => _selectedIndex = 2);
-      case _MenuPilihan.pengaturan:
-        setState(() => _selectedIndex = 3);
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final pages = <Widget>[
@@ -119,57 +89,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     ];
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text(_titles[_selectedIndex]),
-        actions: <Widget>[
-          PopupMenuButton<_MenuPilihan>(
-            tooltip: 'Menu aplikasi',
-            onSelected: _handleOptionMenu,
-            itemBuilder: (context) => const <PopupMenuEntry<_MenuPilihan>>[
-              PopupMenuItem<_MenuPilihan>(
-                value: _MenuPilihan.timeline,
-                child: ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: Icon(Icons.view_agenda_outlined),
-                  title: Text('Timeline'),
-                ),
-              ),
-              PopupMenuItem<_MenuPilihan>(
-                value: _MenuPilihan.buatKartu,
-                child: ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: Icon(Icons.add_a_photo_outlined),
-                  title: Text('Buat Kartu'),
-                ),
-              ),
-              PopupMenuItem<_MenuPilihan>(
-                value: _MenuPilihan.detailKartu,
-                child: ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: Icon(Icons.photo_outlined),
-                  title: Text('Detail Kartu Terbaru'),
-                ),
-              ),
-              PopupMenuItem<_MenuPilihan>(
-                value: _MenuPilihan.profil,
-                child: ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: Icon(Icons.person_outline),
-                  title: Text('Profil'),
-                ),
-              ),
-              PopupMenuItem<_MenuPilihan>(
-                value: _MenuPilihan.pengaturan,
-                child: ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: Icon(Icons.settings_outlined),
-                  title: Text('Pengaturan'),
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
+      appBar: AppBar(title: Text(_titles[_selectedIndex])),
       body: IndexedStack(index: _selectedIndex, children: pages),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _selectedIndex,
